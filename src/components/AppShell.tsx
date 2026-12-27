@@ -1,26 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Bell,
   Bike as BikeIcon,
   Car,
   Check,
-  ChevronDown,
+  ChevronsUpDown,
+  Cloud,
   FileText,
   Fuel,
   Gauge,
+  HardDrive,
+  Link2,
   Map as MapIcon,
   MessageSquare,
   Palette,
   Plus,
   Route as RouteIcon,
+  Search,
   Users,
   Wrench,
   X,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { getLivery, LIVERY_THEMES } from "@/lib/seed-data";
+import { evaluateReminder } from "@/lib/metrics";
+import { evaluateDocumentExpiry } from "@/lib/files";
 
 export type AppTab = "tracker" | "routes" | "garage" | "peers" | "community";
 export type QuickActionKind = "fuel" | "service" | "reminder" | "document" | "route";
@@ -32,19 +38,19 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const SOLO_NAV: { id: AppTab; label: string; icon: React.ElementType }[] = [
-  { id: "tracker", label: "Logbook", icon: Gauge },
-  { id: "routes", label: "Routes", icon: MapIcon },
-  { id: "garage", label: "Garage", icon: Wrench },
+const SOLO_NAV: { id: AppTab; label: string; desc: string; icon: React.ElementType }[] = [
+  { id: "tracker", label: "Logbook", desc: "Fuel, service & docs", icon: Gauge },
+  { id: "routes", label: "Routes", desc: "GPS & drive logs", icon: MapIcon },
+  { id: "garage", label: "Garage", desc: "Fleet & sync", icon: Wrench },
 ];
 
-const SHARED_NAV: { id: AppTab; label: string; icon: React.ElementType }[] = [
-  { id: "peers", label: "Peers", icon: Users },
-  { id: "community", label: "Community", icon: MessageSquare },
+const SHARED_NAV: { id: AppTab; label: string; desc: string; icon: React.ElementType }[] = [
+  { id: "peers", label: "Peers", desc: "Benchmarks & parts", icon: Users },
+  { id: "community", label: "Community", desc: "Feed & meetups", icon: MessageSquare },
 ];
 
 const MOBILE_LEFT: { id: AppTab; label: string; icon: React.ElementType }[] = [
-  { id: "tracker", label: "Solo", icon: Gauge },
+  { id: "tracker", label: "Logbook", icon: Gauge },
   { id: "routes", label: "Routes", icon: MapIcon },
 ];
 
@@ -58,12 +64,13 @@ const QUICK_ACTIONS: {
   title: string;
   desc: string;
   icon: React.ElementType;
+  tint: string;
 }[] = [
-  { id: "fuel", title: "Fuel Fill-up", desc: "Odometer, litres & receipt", icon: Fuel },
-  { id: "service", title: "Service / Repair", desc: "Work order, bill & parts", icon: Wrench },
-  { id: "document", title: "Document", desc: "Insurance, RC, PUC, license", icon: FileText },
-  { id: "reminder", title: "Service Alert", desc: "Schedule by km or date", icon: Bell },
-  { id: "route", title: "Log Run / Ride", desc: "Distance, time & top speed", icon: RouteIcon },
+  { id: "fuel", title: "Fuel Fill-up", desc: "Odometer, litres & receipt", icon: Fuel, tint: "text-amber-300 bg-amber-500/15 border-amber-500/25" },
+  { id: "service", title: "Service / Repair", desc: "Work order, bill & parts", icon: Wrench, tint: "text-sky-300 bg-sky-500/15 border-sky-500/25" },
+  { id: "document", title: "Vehicle Document", desc: "Insurance, RC, PUC, license", icon: FileText, tint: "text-emerald-300 bg-emerald-500/15 border-emerald-500/25" },
+  { id: "reminder", title: "Service Alert", desc: "Schedule by km or date", icon: Bell, tint: "text-rose-300 bg-rose-500/15 border-rose-500/25" },
+  { id: "route", title: "Log Run / Drive", desc: "Distance, time & top speed", icon: RouteIcon, tint: "text-violet-300 bg-violet-500/15 border-violet-500/25" },
 ];
 
 export function AppShell({
@@ -83,339 +90,662 @@ export function AppShell({
 
   const [vehicleMenuOpen, setVehicleMenuOpen] = useState(false);
   const [liveryMenuOpen, setLiveryMenuOpen] = useState(false);
-  const [desktopLogMenuOpen, setDesktopLogMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const ActiveIcon = activeBike.kind === "car" ? Car : BikeIcon;
 
+  // Live urgent badge for Logbook nav item
+  const urgentAlertsCount = useMemo(() => {
+    const remUrgent = state.reminders
+      .filter((r) => r.bikeId === activeBike.id)
+      .filter((r) => {
+        const st = evaluateReminder(r, activeBike.currentOdometerKm);
+        return st.status === "overdue" || st.status === "due-soon";
+      }).length;
+    const docUrgent = state.documents
+      .filter((d) => d.bikeId === activeBike.id)
+      .filter((d) => {
+        const st = evaluateDocumentExpiry(d.expiryDate);
+        return st.status === "expired" || st.status === "expiring";
+      }).length;
+    return remUrgent + docUrgent;
+  }, [state.reminders, state.documents, activeBike.id, activeBike.currentOdometerKm]);
+
+  // Global Cmd+K / Ctrl+K shortcut for Quick Command Palette
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+        setCommandQuery("");
+      } else if (e.key === "Escape") {
+        setCommandOpen(false);
+        setVehicleMenuOpen(false);
+        setLiveryMenuOpen(false);
+        setMobileSheetOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function triggerQuick(action: QuickActionKind) {
-    setDesktopLogMenuOpen(false);
+    setCommandOpen(false);
     setMobileSheetOpen(false);
+    setCommandQuery("");
     onQuickAction(action);
   }
 
-  return (
-    <div className="min-h-screen flex flex-col chassis-grid">
-      {/* Top motorsport accent hairline */}
-      <div className="accent-rule sticky top-0 z-50 w-full transition-colors duration-300" />
+  const filteredActions = QUICK_ACTIONS.filter((a) => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return true;
+    return a.title.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q);
+  });
 
-      {/* High-Contrast Matte Cockpit Header */}
-      <header className="sticky top-[3px] z-40 border-b border-[#323a46] bg-[#0d1014]">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Wordmark */}
+  const filteredVehicles = state.bikes.filter((b) => {
+    const q = commandQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      b.brand.toLowerCase().includes(q) ||
+      b.model.toLowerCase().includes(q) ||
+      b.registrationNo.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="min-h-screen chassis-grid flex flex-col lg:flex-row">
+      {/* Desktop Cockpit Left Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[264px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-white/[0.07] bg-[#0a0c11]/85 backdrop-blur-xl z-40">
+        {/* Top subtle accent shimmer */}
+        <div className="accent-rule w-full shrink-0" />
+
+        <div className="flex flex-col flex-1 p-4 min-h-0 overflow-y-auto">
+          {/* Brand Wordmark (Fixed Purple global tone) */}
           <button
             onClick={() => onTabChange("tracker")}
-            className="flex items-center gap-2.5 shrink-0"
+            className="flex items-center gap-3 px-1.5 py-1.5 group text-left"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-accent text-accent-ink transition-colors duration-300">
-              <Gauge className="h-4.5 w-4.5" strokeWidth={2.5} />
+            <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-ink shadow-brand transition-transform group-hover:scale-105">
+              <Gauge className="h-5 w-5" strokeWidth={2.5} />
             </div>
-            <div className="text-left leading-none">
-              <span className="block text-[15px] font-black tracking-[0.06em] uppercase text-white">
-                Moto<span className="text-accent transition-colors duration-300">Log</span>
+            <div className="leading-none">
+              <span className="block font-display text-[17px] font-bold tracking-tight text-white">
+                Moto<span className="text-brand">Log</span>
               </span>
-              <span className="hidden sm:block text-[9px] font-bold uppercase tracking-[0.2em] text-[#9ca7b8] mt-0.5">
-                Garage Telemetry
+              <span className="block text-[10px] font-medium text-zinc-500 mt-1">
+                Vehicle Telemetry
               </span>
             </div>
           </button>
 
-          {/* Desktop Navigation: Solo group | Peers & Community group */}
-          <nav className="hidden md:flex items-center h-full gap-1">
-            {SOLO_NAV.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onTabChange(item.id)}
-                  className={`relative h-full flex items-center gap-1.5 px-3.5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors ${
-                    isActive ? "text-white" : "text-[#9ca7b8] hover:text-white"
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${isActive ? "text-accent" : ""}`} />
-                  <span>{item.label}</span>
-                  {isActive && (
-                    <span className="absolute bottom-0 inset-x-0 h-[3px] bg-accent transition-colors duration-300" />
-                  )}
-                </button>
-              );
-            })}
-
-            <span className="h-6 w-[1px] bg-[#323a46] mx-2" aria-hidden="true" />
-
-            {SHARED_NAV.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => onTabChange(item.id)}
-                  className={`relative h-full flex items-center gap-1.5 px-3.5 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors ${
-                    isActive ? "text-white" : "text-[#9ca7b8] hover:text-white"
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 ${isActive ? "text-accent" : ""}`} />
-                  <span>{item.label}</span>
-                  {isActive && (
-                    <span className="absolute bottom-0 inset-x-0 h-[3px] bg-accent transition-colors duration-300" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right Controls: Subtle Desktop Log + Livery + Vehicle Switcher */}
-          <div className="flex items-center gap-2">
-            {/* Subtle Desktop Quick Entry Dropdown */}
-            <div className="relative hidden md:block">
-              <button
-                onClick={() => {
-                  setDesktopLogMenuOpen((v) => !v);
-                  setLiveryMenuOpen(false);
-                  setVehicleMenuOpen(false);
-                }}
-                className="flex h-9 items-center gap-1.5 rounded-sm border border-[#3a4352] bg-[#161a22] px-3 text-[11px] font-bold uppercase tracking-[0.08em] text-[#e2e8f0] hover:text-white hover:border-accent transition"
-                title="Add fuel, service, document, alert, or run"
-              >
-                <Plus className="h-3.5 w-3.5 text-accent" />
-                <span>Log</span>
-              </button>
-
-              {desktopLogMenuOpen && (
-                <>
+          {/* Active Vehicle Switcher Card */}
+          <div className="relative mt-5">
+            <button
+              onClick={() => setVehicleMenuOpen((v) => !v)}
+              className="w-full rounded-2xl border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.055] hover:border-white/[0.16] p-3 text-left transition-all"
+              style={{
+                boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px rgba(0,0,0,0.2), -2px 0 24px -10px ${getLivery(activeBike.liveryId).hex}40`,
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setDesktopLogMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-56 z-50 border border-[#455060] bg-[#12151a] p-1.5 shadow-2xl">
-                    <div className="spec-label px-2.5 py-1">
-                      Quick Entry · {activeBike.model}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 shrink-0"
+                    style={{
+                      backgroundColor: `${getLivery(activeBike.liveryId).hex}18`,
+                      color: getLivery(activeBike.liveryId).hex,
+                    }}
+                  >
+                    <ActiveIcon className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-bold text-white truncate">
+                      {activeBike.model}
                     </div>
-                    <div className="mt-0.5 space-y-0.5">
-                      {QUICK_ACTIONS.map((act) => {
-                        const Icon = act.icon;
-                        return (
-                          <button
-                            key={act.id}
-                            onClick={() => triggerQuick(act.id)}
-                            className="w-full flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-xs text-zinc-100 hover:bg-[#1e242e] transition"
-                          >
-                            <Icon className="h-3.5 w-3.5 text-accent shrink-0" />
-                            <div className="leading-tight">
-                              <div className="font-bold text-white">{act.title}</div>
-                              <div className="text-[10px] text-[#9ca7b8]">{act.desc}</div>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="text-[11px] text-zinc-400 telemetry-num truncate">
+                      {activeBike.currentOdometerKm.toLocaleString("en-IN")} km
                     </div>
                   </div>
-                </>
-              )}
+                </div>
+                <ChevronsUpDown className="h-4 w-4 text-zinc-500 shrink-0" />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between pt-2 border-t border-white/[0.06]">
+                <span className="text-[10px] font-medium text-zinc-400 truncate">
+                  {activeBike.brand} · {activeBike.year}
+                </span>
+                <span className="text-[10px] font-mono font-semibold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded-md border border-white/[0.07]">
+                  {activeBike.registrationNo}
+                </span>
+              </div>
+            </button>
+
+            {vehicleMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setVehicleMenuOpen(false)}
+                />
+                <div className="absolute left-0 right-0 mt-2 z-50 rounded-2xl border border-white/12 bg-[#11151d]/98 backdrop-blur-xl p-2 shadow-2xl animate-modal-in">
+                  <div className="flex items-center justify-between px-2.5 py-1.5">
+                    <span className="spec-label">Switch Vehicle</span>
+                    <span className="text-[10px] text-zinc-500 telemetry-num">
+                      {state.bikes.length} total
+                    </span>
+                  </div>
+                  <div className="space-y-1 mt-1">
+                    {state.bikes.map((veh) => {
+                      const selected = veh.id === activeBike.id;
+                      const VIcon = veh.kind === "car" ? Car : BikeIcon;
+                      const hex = getLivery(veh.liveryId).hex;
+                      return (
+                        <button
+                          key={veh.id}
+                          onClick={() => {
+                            setActiveBikeId(veh.id);
+                            setVehicleMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition ${
+                            selected
+                              ? "bg-white/[0.09] text-white"
+                              : "text-zinc-300 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="h-6 w-1 rounded-full shrink-0"
+                              style={{ backgroundColor: hex }}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <VIcon className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                                <span className="text-xs font-semibold truncate">
+                                  {veh.model}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-zinc-500 telemetry-num">
+                                {veh.currentOdometerKm.toLocaleString("en-IN")} km
+                              </div>
+                            </div>
+                          </div>
+                          {selected && (
+                            <Check className="h-3.5 w-3.5 text-accent shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    onClick={() => {
+                      setVehicleMenuOpen(false);
+                      onTabChange("garage");
+                    }}
+                    className="mt-2 w-full flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] py-2 text-[11px] font-semibold text-brand transition"
+                  >
+                    <Wrench className="h-3.5 w-3.5" /> Manage Garage
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Quick Log / Command Trigger (Global Purple) */}
+          <button
+            onClick={() => {
+              setCommandOpen(true);
+              setCommandQuery("");
+            }}
+            className="btn-brand w-full mt-3.5 py-2.5 px-3.5 justify-between"
+          >
+            <span className="flex items-center gap-2">
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              Quick Log
+            </span>
+            <kbd className="rounded-md bg-black/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold opacity-80">
+              ⌘K
+            </kbd>
+          </button>
+
+          {/* Navigation Groups */}
+          <nav className="mt-6 space-y-5 flex-1">
+            <div>
+              <div className="spec-label px-2.5 mb-2">Workspace</div>
+              <div className="space-y-1">
+                {SOLO_NAV.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  const badge = item.id === "tracker" && urgentAlertsCount > 0 ? urgentAlertsCount : 0;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onTabChange(item.id)}
+                      className={`relative w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all ${
+                        isActive
+                          ? "bg-white/[0.075] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.035]"
+                      }`}
+                    >
+                      {isActive && (
+                        <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-brand shadow-brand" />
+                      )}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            isActive ? "text-brand" : "text-zinc-500"
+                          }`}
+                          strokeWidth={isActive ? 2.3 : 1.9}
+                        />
+                        <div className="leading-tight min-w-0">
+                          <div className="text-[13px] font-semibold truncate">
+                            {item.label}
+                          </div>
+                          <div className="text-[10px] text-zinc-500 truncate mt-0.5">
+                            {item.desc}
+                          </div>
+                        </div>
+                      </div>
+                      {badge > 0 && (
+                        <span className="rounded-full bg-brand-soft border border-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand telemetry-num leading-none">
+                          {badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Livery Swatch Switcher */}
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setLiveryMenuOpen((v) => !v);
-                  setVehicleMenuOpen(false);
-                  setDesktopLogMenuOpen(false);
-                }}
-                className="flex h-9 items-center gap-2 rounded-sm border border-[#3a4352] bg-[#161a22] px-2.5 text-xs font-medium text-zinc-200 hover:border-[#556173] transition"
-                title="Change dashboard accent color"
-              >
-                <span
-                  className="h-3 w-3 rounded-[2px] border border-black/50"
-                  style={{ backgroundColor: activeLivery.hex }}
-                />
-                <Palette className="h-3.5 w-3.5 text-[#c8d0dc] hidden sm:block" />
-              </button>
+            <div>
+              <div className="spec-label px-2.5 mb-2">Network</div>
+              <div className="space-y-1">
+                {SHARED_NAV.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onTabChange(item.id)}
+                      className={`relative w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
+                        isActive
+                          ? "bg-white/[0.075] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.035]"
+                      }`}
+                    >
+                      {isActive && (
+                        <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-brand shadow-brand" />
+                      )}
+                      <Icon
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          isActive ? "text-brand" : "text-zinc-500"
+                        }`}
+                        strokeWidth={isActive ? 2.3 : 1.9}
+                      />
+                      <div className="leading-tight min-w-0">
+                        <div className="text-[13px] font-semibold truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 truncate mt-0.5">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </nav>
 
-              {liveryMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setLiveryMenuOpen(false)}
+          {/* Bottom Dock: Livery Mode + Sync Status */}
+          <div className="mt-4 pt-4 border-t border-white/[0.07] space-y-3">
+            <div className="px-1">
+              <div className="flex items-center justify-between mb-2">
+                <span className="spec-label">Vehicle Tone</span>
+                <button
+                  onClick={() => setSyncLiveryWithVehicle(!state.syncLiveryWithVehicle)}
+                  title="Match vehicle accent color to the active vehicle"
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider border transition ${
+                    state.syncLiveryWithVehicle
+                      ? "border-accent-soft bg-accent-soft text-accent"
+                      : "border-white/10 text-zinc-500 hover:text-zinc-300"
+                  }`}
+                >
+                  <Link2 className="h-2.5 w-2.5" />
+                  Auto
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] border border-white/[0.06] px-2.5 py-2">
+                {LIVERY_THEMES.map((theme) => {
+                  const isSelected = activeLivery.id === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      onClick={() => setGlobalLivery(theme.id)}
+                      title={`Vehicle tone: ${theme.name}`}
+                      aria-label={`Set ${theme.name} vehicle tone`}
+                      className={`h-5 w-5 rounded-full transition-all ${
+                        isSelected
+                          ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#0a0c11]"
+                          : "opacity-55 hover:opacity-100 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: theme.hex }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="flex items-center justify-between px-1 mt-2 text-[10px] text-zinc-500">
+                <span>UI Tone</span>
+                <span className="inline-flex items-center gap-1.5 text-zinc-300 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-brand" />
+                  Purple (fixed)
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => onTabChange("garage")}
+              className="w-full flex items-center justify-between gap-2 rounded-xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.06] px-3 py-2 text-[11px] transition"
+            >
+              <span className="flex items-center gap-2 text-zinc-400">
+                {state.authUser ? (
+                  <Cloud className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <HardDrive className="h-3.5 w-3.5 text-zinc-500" />
+                )}
+                <span className="truncate font-medium">
+                  {state.authUser ? "Drive Connected" : "Local Storage"}
+                </span>
+              </span>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  state.authUser ? "bg-emerald-400" : "bg-zinc-500"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Mobile Frosted Top Header */}
+        <header className="lg:hidden sticky top-0 z-40 glass-bar border-b">
+          <div className="accent-rule w-full" />
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
+            <button
+              onClick={() => onTabChange("tracker")}
+              className="flex items-center gap-2 shrink-0"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-brand-ink shadow-brand">
+                <Gauge className="h-4 w-4" strokeWidth={2.5} />
+              </div>
+              <span className="font-display text-[15px] font-bold tracking-tight text-white">
+                Moto<span className="text-brand">Log</span>
+              </span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              {/* Mobile Livery Button */}
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setLiveryMenuOpen((v) => !v);
+                    setVehicleMenuOpen(false);
+                  }}
+                  aria-label="Theme color"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]"
+                >
+                  <span
+                    className="h-3.5 w-3.5 rounded-full ring-2 ring-white/20"
+                    style={{ backgroundColor: activeLivery.hex }}
                   />
-                  <div className="absolute right-0 mt-2 w-56 z-50 border border-[#455060] bg-[#12151a] p-2 shadow-2xl">
-                    <div className="spec-label px-2 py-1">Accent Livery</div>
-                    <div className="mt-1 space-y-1">
-                      {LIVERY_THEMES.map((theme) => {
-                        const selected =
-                          !state.syncLiveryWithVehicle &&
-                          state.globalLiveryId === theme.id;
-                        return (
+                </button>
+                {liveryMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setLiveryMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-52 z-50 rounded-2xl border border-white/12 bg-[#11151d] p-2.5 shadow-2xl animate-modal-in">
+                      <div className="flex items-center gap-1.5 spec-label px-1.5 pb-2">
+                        <Palette className="h-3 w-3" /> Vehicle Tone
+                      </div>
+                      <div className="space-y-1">
+                        {LIVERY_THEMES.map((theme) => (
                           <button
                             key={theme.id}
                             onClick={() => {
                               setGlobalLivery(theme.id);
                               setLiveryMenuOpen(false);
                             }}
-                            className={`w-full flex items-center justify-between px-2 py-1.5 text-xs transition rounded-sm ${
-                              selected
-                                ? "bg-[#222936] text-white font-bold"
-                                : "text-[#c8d0dc] hover:bg-[#1a1f27]"
+                            className={`w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-xs transition ${
+                              activeLivery.id === theme.id
+                                ? "bg-white/[0.09] text-white font-semibold"
+                                : "text-zinc-300 hover:bg-white/[0.05]"
                             }`}
                           >
                             <span className="flex items-center gap-2.5">
                               <span
-                                className="h-3 w-3 rounded-[2px]"
+                                className="h-3 w-3 rounded-full"
                                 style={{ backgroundColor: theme.hex }}
                               />
                               {theme.name}
                             </span>
-                            {selected && <Check className="h-3.5 w-3.5 text-accent" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-2 pt-2 border-t border-[#323a46]">
-                      <button
-                        onClick={() => {
-                          setSyncLiveryWithVehicle(!state.syncLiveryWithVehicle);
-                          setLiveryMenuOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between px-2 py-1.5 text-[11px] font-semibold text-[#e2e8f0] hover:bg-[#1a1f27] rounded-sm"
-                      >
-                        <span>Sync to vehicle color</span>
-                        <span
-                          className={`text-[10px] font-black uppercase tracking-wider ${
-                            state.syncLiveryWithVehicle ? "text-accent" : "text-[#9ca7b8]"
-                          }`}
-                        >
-                          {state.syncLiveryWithVehicle ? "ON" : "OFF"}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Vehicle Switcher */}
-            <div className="relative">
-              <button
-                onClick={() => {
-                  setVehicleMenuOpen((v) => !v);
-                  setLiveryMenuOpen(false);
-                  setDesktopLogMenuOpen(false);
-                }}
-                className="flex h-9 items-center gap-2.5 rounded-sm border border-[#3a4352] bg-[#161a22] px-2.5 sm:px-3 text-left transition hover:border-accent"
-              >
-                <ActiveIcon
-                  className="h-3.5 w-3.5 shrink-0"
-                  style={{ color: getLivery(activeBike.liveryId).hex }}
-                />
-                <div className="leading-none">
-                  <div className="text-xs font-bold text-white max-w-[100px] sm:max-w-[160px] truncate">
-                    {activeBike.model}
-                  </div>
-                  <div className="text-[10px] text-[#9ca7b8] telemetry-num mt-0.5">
-                    {activeBike.currentOdometerKm.toLocaleString("en-IN")} km
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-[#9ca7b8] transition-transform ${
-                    vehicleMenuOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              {vehicleMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setVehicleMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-72 z-50 border border-[#455060] bg-[#12151a] p-1.5 shadow-2xl">
-                    <div className="spec-label px-2.5 py-1.5 flex items-center justify-between">
-                      <span>Fleet</span>
-                      <span className="telemetry-num">{state.bikes.length} vehicles</span>
-                    </div>
-                    <div className="space-y-0.5">
-                      {state.bikes.map((veh) => {
-                        const selected = veh.id === activeBike.id;
-                        const VIcon = veh.kind === "car" ? Car : BikeIcon;
-                        const liveryHex = getLivery(veh.liveryId).hex;
-                        return (
-                          <button
-                            key={veh.id}
-                            onClick={() => {
-                              setActiveBikeId(veh.id);
-                              setVehicleMenuOpen(false);
-                            }}
-                            className={`w-full flex items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-left transition ${
-                              selected
-                                ? "bg-[#222936] text-white"
-                                : "text-[#c8d0dc] hover:bg-[#1a1f27]"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className="h-7 w-1 rounded-[1px] shrink-0"
-                                style={{ backgroundColor: liveryHex }}
-                              />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <VIcon className="h-3.5 w-3.5 text-[#c8d0dc] shrink-0" />
-                                  <span className="text-xs font-bold truncate">
-                                    {veh.brand} {veh.model}
-                                  </span>
-                                </div>
-                                <div className="text-[10px] text-[#9ca7b8] telemetry-num mt-0.5">
-                                  {veh.registrationNo} · {veh.currentOdometerKm.toLocaleString("en-IN")} km
-                                </div>
-                              </div>
-                            </div>
-                            {selected && (
-                              <Check className="h-3.5 w-3.5 text-accent shrink-0" />
+                            {activeLivery.id === theme.id && (
+                              <Check className="h-3.5 w-3.5 text-accent" />
                             )}
                           </button>
-                        );
-                      })}
+                        ))}
+                      </div>
                     </div>
-                    <div className="mt-1.5 pt-1.5 border-t border-[#323a46]">
+                  </>
+                )}
+              </div>
+
+              {/* Mobile Vehicle Switcher Pill */}
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setVehicleMenuOpen((v) => !v);
+                    setLiveryMenuOpen(false);
+                  }}
+                  className="flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left"
+                >
+                  <ActiveIcon
+                    className="h-3.5 w-3.5 shrink-0"
+                    style={{ color: getLivery(activeBike.liveryId).hex }}
+                  />
+                  <span className="text-xs font-semibold text-white max-w-[105px] truncate">
+                    {activeBike.model}
+                  </span>
+                  <ChevronsUpDown className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                </button>
+                {vehicleMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setVehicleMenuOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-64 z-50 rounded-2xl border border-white/12 bg-[#11151d] p-2 shadow-2xl animate-modal-in">
+                      <div className="spec-label px-2.5 py-1.5">Fleet ({state.bikes.length})</div>
+                      <div className="space-y-1">
+                        {state.bikes.map((veh) => {
+                          const selected = veh.id === activeBike.id;
+                          const VIcon = veh.kind === "car" ? Car : BikeIcon;
+                          return (
+                            <button
+                              key={veh.id}
+                              onClick={() => {
+                                setActiveBikeId(veh.id);
+                                setVehicleMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-left transition ${
+                                selected ? "bg-white/[0.09] text-white" : "text-zinc-300 hover:bg-white/[0.05]"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="h-6 w-1 rounded-full shrink-0"
+                                  style={{ backgroundColor: getLivery(veh.liveryId).hex }}
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 text-xs font-semibold truncate">
+                                    <VIcon className="h-3.5 w-3.5 text-zinc-400" />
+                                    {veh.model}
+                                  </div>
+                                  <div className="text-[10px] text-zinc-500 telemetry-num">
+                                    {veh.currentOdometerKm.toLocaleString("en-IN")} km
+                                  </div>
+                                </div>
+                              </div>
+                              {selected && <Check className="h-3.5 w-3.5 text-accent" />}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <button
                         onClick={() => {
                           setVehicleMenuOpen(false);
                           onTabChange("garage");
                         }}
-                        className="w-full flex items-center justify-center gap-1.5 rounded-sm bg-[#1f2633] py-2 text-[11px] font-bold uppercase tracking-wider text-accent hover:bg-[#293242] transition"
+                        className="mt-2 w-full rounded-xl bg-white/[0.05] py-2 text-[11px] font-semibold text-brand"
                       >
-                        <Wrench className="h-3.5 w-3.5" />
                         Manage Garage
                       </button>
                     </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content Canvas */}
+        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-12">
+          {children}
+        </main>
+      </div>
+
+      {/* Desktop Quick Command Palette (Cmd+K) */}
+      {commandOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] bg-black/75 backdrop-blur-md p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCommandOpen(false);
+          }}
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-white/12 bg-[#11151d] shadow-[0_32px_90px_-16px_rgba(0,0,0,0.95)] overflow-hidden animate-modal-in">
+            <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
+              <Search className="h-4 w-4 text-zinc-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={commandQuery}
+                onChange={(e) => setCommandQuery(e.target.value)}
+                placeholder={`Quick log or switch vehicle (${activeBike.model})...`}
+                className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+              />
+              <button
+                onClick={() => setCommandOpen(false)}
+                className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 hover:text-white"
+              >
+                ESC
+              </button>
+            </div>
+
+            <div className="max-h-[60vh] overflow-y-auto p-2.5 space-y-3">
+              <div>
+                <div className="spec-label px-2.5 py-1">Quick Actions</div>
+                <div className="space-y-0.5">
+                  {filteredActions.map((act) => {
+                    const Icon = act.icon;
+                    return (
+                      <button
+                        key={act.id}
+                        onClick={() => triggerQuick(act.id)}
+                        className="w-full flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left hover:bg-white/[0.06] transition"
+                      >
+                        <div className={`flex h-9 w-9 items-center justify-center rounded-xl border shrink-0 ${act.tint}`}>
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-white">{act.title}</div>
+                          <div className="text-[11px] text-zinc-400">{act.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                  {filteredActions.length === 0 && (
+                    <div className="px-3 py-2 text-xs text-zinc-500">No matching actions.</div>
+                  )}
+                </div>
+              </div>
+
+              {filteredVehicles.length > 0 && (
+                <div className="pt-2 border-t border-white/[0.07]">
+                  <div className="spec-label px-2.5 py-1">Switch Vehicle</div>
+                  <div className="space-y-0.5">
+                    {filteredVehicles.map((veh) => {
+                      const VIcon = veh.kind === "car" ? Car : BikeIcon;
+                      const selected = veh.id === activeBike.id;
+                      return (
+                        <button
+                          key={veh.id}
+                          onClick={() => {
+                            setActiveBikeId(veh.id);
+                            setCommandOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left hover:bg-white/[0.06] transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="h-6 w-1 rounded-full shrink-0"
+                              style={{ backgroundColor: getLivery(veh.liveryId).hex }}
+                            />
+                            <VIcon className="h-4 w-4 text-zinc-400 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-white truncate">
+                                {veh.brand} {veh.model}
+                              </div>
+                              <div className="text-[10px] text-zinc-500 telemetry-num">
+                                {veh.registrationNo} · {veh.currentOdometerKm.toLocaleString("en-IN")} km
+                              </div>
+                            </div>
+                          </div>
+                          {selected && (
+                            <span className="text-[10px] font-semibold text-accent">Active</span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                </>
+                </div>
               )}
             </div>
           </div>
         </div>
-      </header>
+      )}
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 sm:px-6 md:pb-14">
-        {children}
-      </main>
-
-      {/* Mobile Quick-Add Action Sheet */}
+      {/* Mobile Slide-Up Quick Action Sheet */}
       {mobileSheetOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/80">
-          <div className="flex-1" onClick={() => setMobileSheetOpen(false)} />
-          <div className="border-t-2 border-accent bg-[#12151a] p-4 pb-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#323a46]">
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end bg-black/70 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileSheetOpen(false);
+          }}
+        >
+          <div className="rounded-t-3xl border-t border-white/12 bg-[#11151d] p-5 pb-8 shadow-2xl animate-sheet-up">
+            <div className="w-10 h-1 rounded-full bg-white/15 mx-auto mb-4" />
+            <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="spec-label">Quick Log</div>
-                <div className="text-sm font-bold text-white">
+                <div className="font-display text-base font-bold text-white mt-0.5">
                   {activeBike.brand} {activeBike.model}
                 </div>
               </div>
               <button
                 onClick={() => setMobileSheetOpen(false)}
-                className="p-2 border border-[#3a4352] bg-[#1a1f27] text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-zinc-300"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -427,16 +757,14 @@ export function AppShell({
                   <button
                     key={act.id}
                     onClick={() => triggerQuick(act.id)}
-                    className="flex flex-col items-start gap-2.5 rounded-sm border border-[#3a4352] bg-[#1a1f27] p-3.5 text-left active:border-accent transition"
+                    className="flex flex-col items-start gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] active:bg-white/[0.08] p-3.5 text-left transition"
                   >
-                    <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent text-accent-ink">
-                      <Icon className="h-4.5 w-4.5" strokeWidth={2.4} />
+                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl border ${act.tint}`}>
+                      <Icon className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-wider text-white">
-                        {act.title}
-                      </div>
-                      <div className="text-[11px] text-[#9ca7b8] mt-0.5 leading-snug">
+                      <div className="text-xs font-bold text-white">{act.title}</div>
+                      <div className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
                         {act.desc}
                       </div>
                     </div>
@@ -448,9 +776,9 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-[#323a46] bg-[#0d1014] md:hidden">
-        <div className="grid grid-cols-5 h-16 items-center">
+      {/* Mobile Floating Glass Bottom Dock */}
+      <nav className="fixed bottom-3 inset-x-3 z-40 lg:hidden">
+        <div className="mx-auto max-w-md rounded-2xl border border-white/12 glass-bar shadow-[0_16px_40px_-10px_rgba(0,0,0,0.9)] px-2 h-16 grid grid-cols-5 items-center">
           {MOBILE_LEFT.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -458,17 +786,12 @@ export function AppShell({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`relative h-full flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive ? "text-accent" : "text-[#9ca7b8]"
+                className={`relative flex flex-col items-center justify-center gap-1 h-12 rounded-xl transition ${
+                  isActive ? "text-brand bg-brand-soft" : "text-zinc-400"
                 }`}
               >
-                {isActive && (
-                  <span className="absolute top-0 inset-x-3 h-[3px] bg-accent" />
-                )}
-                <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.5 : 2} />
-                <span className="text-[9px] font-bold uppercase tracking-wider">
-                  {item.label}
-                </span>
+                <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.4 : 1.9} />
+                <span className="text-[10px] font-semibold">{item.label}</span>
               </button>
             );
           })}
@@ -476,10 +799,10 @@ export function AppShell({
           <div className="flex items-center justify-center">
             <button
               onClick={() => setMobileSheetOpen(true)}
-              className="flex h-11 w-11 items-center justify-center rounded-sm bg-accent text-accent-ink active:scale-95 transition"
               aria-label="Quick add entry"
+              className="flex h-12 w-12 -mt-4 items-center justify-center rounded-2xl bg-brand text-brand-ink shadow-brand ring-4 ring-[#08090c] active:scale-95 transition"
             >
-              <Plus className="h-5 w-5" strokeWidth={2.8} />
+              <Plus className="h-6 w-6" strokeWidth={2.6} />
             </button>
           </div>
 
@@ -490,17 +813,12 @@ export function AppShell({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`relative h-full flex flex-col items-center justify-center gap-1 transition-colors ${
-                  isActive ? "text-accent" : "text-[#9ca7b8]"
+                className={`relative flex flex-col items-center justify-center gap-1 h-12 rounded-xl transition ${
+                  isActive ? "text-brand bg-brand-soft" : "text-zinc-400"
                 }`}
               >
-                {isActive && (
-                  <span className="absolute top-0 inset-x-3 h-[3px] bg-accent" />
-                )}
-                <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.5 : 2} />
-                <span className="text-[9px] font-bold uppercase tracking-wider">
-                  {item.label}
-                </span>
+                <Icon className="h-4.5 w-4.5" strokeWidth={isActive ? 2.4 : 1.9} />
+                <span className="text-[10px] font-semibold">{item.label}</span>
               </button>
             );
           })}

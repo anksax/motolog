@@ -4,12 +4,12 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   Bike as BikeIcon,
   Car,
+  Check,
   Download,
   Plus,
   RotateCcw,
   Trash2,
   Upload,
-  X,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import {
@@ -22,6 +22,7 @@ import { LiveryId, VehicleKind, VehicleModelId } from "@/lib/types";
 import { computeFuelStats, computeServiceStats, formatInr } from "@/lib/metrics";
 import { exportBackupJson } from "@/lib/export";
 import { DriveSyncPanel } from "./DriveSyncPanel";
+import { Field, FilterChip, inputCls, Modal, StatusPill } from "./ui";
 
 export function GarageView() {
   const {
@@ -105,6 +106,13 @@ export function GarageView() {
     0
   );
 
+  const fleetTotals = useMemo(() => {
+    const totalOdo = state.bikes.reduce((a, b) => a + b.currentOdometerKm, 0);
+    const totalFuel = state.fuelLogs.reduce((a, b) => a + b.totalCost, 0);
+    const totalSrv = state.serviceLogs.reduce((a, b) => a + b.totalCost, 0);
+    return { totalOdo, totalSpend: totalFuel + totalSrv };
+  }, [state.bikes, state.fuelLogs, state.serviceLogs]);
+
   function handleKindChange(next: VehicleKind) {
     setKind(next);
     const first = VEHICLE_CATALOG.find((p) => p.kind === next);
@@ -171,58 +179,44 @@ export function GarageView() {
   const carCount = state.bikes.filter((v) => v.kind === "car").length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#262b34]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="spec-label">Fleet Management</div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+          <div className="spec-label">Fleet Showroom</div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
             Garage
           </h1>
-          <p className="text-xs text-[#8a94a6] mt-1 telemetry-num">
-            {bikeCount} motorcycles · {carCount} cars · click any vehicle to load its telemetry dash
+          <p className="text-xs text-zinc-400 mt-1 telemetry-num">
+            {bikeCount} motorcycles · {carCount} cars · {fleetTotals.totalOdo.toLocaleString("en-IN")} km combined · {formatInr(fleetTotals.totalSpend)} logged
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => resetDemoData()}
-            className="flex items-center gap-1.5 rounded-sm border border-[#2f3642] bg-[#161a20] px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-zinc-300 hover:bg-[#1f252e] transition"
-          >
+          <button onClick={() => resetDemoData()} className="btn-secondary px-3.5 py-2.5">
             <RotateCcw className="h-3.5 w-3.5" />
             Reset
           </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 rounded-sm bg-accent hover:bg-accent-hover px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-accent-ink transition-colors"
-          >
+          <button onClick={() => setShowAddModal(true)} className="btn-brand px-4 py-2.5">
             <Plus className="h-3.5 w-3.5" />
-            Add Bike / Car
+            Add Vehicle
           </button>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2">
-        {[
-          { id: "all" as const, label: `All (${state.bikes.length})` },
-          { id: "bike" as const, label: `Motorcycles (${bikeCount})` },
-          { id: "car" as const, label: `Cars (${carCount})` },
-        ].map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFilterKind(f.id)}
-            className={`rounded-sm px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
-              filterKind === f.id
-                ? "bg-accent text-accent-ink"
-                : "border border-[#2a303b] bg-[#14171c] text-[#8a94a6] hover:text-white"
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      {/* Filter Pills */}
+      <div className="flex items-center gap-1.5">
+        <FilterChip active={filterKind === "all"} onClick={() => setFilterKind("all")}>
+          All ({state.bikes.length})
+        </FilterChip>
+        <FilterChip active={filterKind === "bike"} onClick={() => setFilterKind("bike")}>
+          Motorcycles ({bikeCount})
+        </FilterChip>
+        <FilterChip active={filterKind === "car"} onClick={() => setFilterKind("car")}>
+          Cars ({carCount})
+        </FilterChip>
       </div>
 
-      {/* Fleet Grid */}
+      {/* Fleet Showroom Cards */}
       <div className="grid gap-4 md:grid-cols-2">
         {filteredVehicles.map((veh) => {
           const isActive = veh.id === activeBike.id;
@@ -243,103 +237,107 @@ export function GarageView() {
             <div
               key={veh.id}
               onClick={() => setActiveBikeId(veh.id)}
-              className={`cursor-pointer panel transition-colors ${
-                isActive ? "border-accent" : "hover:border-[#39414f]"
-              }`}
+              className="cursor-pointer panel-interactive overflow-hidden relative p-5"
+              style={{
+                background: `radial-gradient(ellipse 80% 70% at 100% 0%, ${livery.hex}18, transparent 60%), linear-gradient(180deg, rgba(21,25,34,0.92), rgba(13,16,22,0.96))`,
+                borderColor: isActive ? `${livery.hex}66` : undefined,
+              }}
             >
-              {/* Colored top strip */}
-              <div className="h-[3px] w-full" style={{ backgroundColor: livery.hex }} />
-
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center border border-[#2d3440] bg-[#0e1115] shrink-0">
-                      <VIcon className="h-5 w-5" style={{ color: livery.hex }} />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="spec-label">
-                          {veh.kind === "car" ? "Car" : "Bike"} · {veh.year}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div
+                    className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/12 shrink-0"
+                    style={{
+                      backgroundColor: `${livery.hex}20`,
+                      color: livery.hex,
+                    }}
+                  >
+                    <VIcon className="h-6 w-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="spec-label">
+                        {veh.kind === "car" ? "Car" : "Bike"} · {veh.year}
+                      </span>
+                      {isActive && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
+                          style={{ backgroundColor: livery.hex, color: livery.inkHex }}
+                        >
+                          <Check className="h-2.5 w-2.5" strokeWidth={3} /> Active
                         </span>
-                        {isActive && (
-                          <span
-                            className="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider"
-                            style={{ backgroundColor: livery.hex, color: livery.inkHex }}
-                          >
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="text-lg font-black text-white mt-0.5 leading-tight">
-                        {veh.brand} {veh.model}
-                      </h2>
-                      <div className="text-[11px] text-[#7c8594] telemetry-num mt-0.5">
-                        {veh.engineLabel} · {veh.transmission} · {veh.fuelType}
-                      </div>
+                      )}
+                    </div>
+                    <h2 className="font-display text-lg font-bold text-white mt-1 leading-tight truncate">
+                      {veh.brand} {veh.model}
+                    </h2>
+                    <div className="text-[11px] text-zinc-400 telemetry-num mt-0.5">
+                      {veh.engineLabel} · {veh.transmission} · {veh.fuelType}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="border border-[#2e3542] bg-[#0e1115] px-2 py-0.5 text-[10px] font-bold text-zinc-200 telemetry-num">
-                      {veh.registrationNo}
-                    </div>
-                    {state.bikes.length > 1 && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteVehicle(veh.id);
-                        }}
-                        className="mt-2 p-1 text-[#5c6575] hover:text-rose-400 transition"
-                        title="Remove vehicle"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 ml-auto" />
-                      </button>
+                </div>
+
+                <div className="flex flex-col items-end gap-2 shrink-0">
+                  <span className="reg-plate text-[10px]">{veh.registrationNo}</span>
+                  {state.bikes.length > 1 && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteVehicle(veh.id);
+                      }}
+                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                      title="Remove vehicle"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-2.5">
+                <div className="panel-inset p-3">
+                  <div className="spec-label">Odometer</div>
+                  <div className="text-sm font-bold text-white telemetry-num mt-1">
+                    {veh.currentOdometerKm.toLocaleString("en-IN")}
+                    <span className="text-[10px] font-normal text-zinc-500 ml-0.5">km</span>
+                  </div>
+                </div>
+                <div className="panel-inset p-3">
+                  <div className="spec-label">Economy</div>
+                  <div className="text-sm font-bold telemetry-num mt-1" style={{ color: livery.hex }}>
+                    {fuelStats.avgMileage > 0 ? `${fuelStats.avgMileage}` : "—"}
+                    {fuelStats.avgMileage > 0 && (
+                      <span className="text-[10px] font-normal text-zinc-500 ml-0.5">km/L</span>
                     )}
                   </div>
                 </div>
-
-                {/* Spec telemetry row */}
-                <div className="mt-4 grid grid-cols-3 border border-[#222730] bg-[#0f1216]">
-                  <div className="p-3 border-r border-[#222730]">
-                    <div className="spec-label">Odometer</div>
-                    <div className="text-sm font-bold text-white telemetry-num mt-0.5">
-                      {veh.currentOdometerKm.toLocaleString("en-IN")} km
-                    </div>
-                  </div>
-                  <div className="p-3 border-r border-[#222730]">
-                    <div className="spec-label">Avg Economy</div>
-                    <div className="text-sm font-bold telemetry-num mt-0.5" style={{ color: livery.hex }}>
-                      {fuelStats.avgMileage > 0 ? `${fuelStats.avgMileage} km/L` : "—"}
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <div className="spec-label">Total Logged</div>
-                    <div className="text-sm font-bold text-white telemetry-num mt-0.5">
-                      {formatInr(fuelStats.totalFuelSpend + srvStats.totalServiceSpend + modSpend)}
-                    </div>
+                <div className="panel-inset p-3">
+                  <div className="spec-label">Logged</div>
+                  <div className="text-sm font-bold text-white telemetry-num mt-1">
+                    {formatInr(fuelStats.totalFuelSpend + srvStats.totalServiceSpend + modSpend)}
                   </div>
                 </div>
+              </div>
 
-                {/* Per-vehicle livery selector */}
-                <div
-                  className="mt-4 pt-3 border-t border-[#222730] flex items-center justify-between gap-2"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <span className="spec-label">Cluster Color</span>
-                  <div className="flex items-center gap-1.5">
-                    {LIVERY_THEMES.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => updateVehicleLivery(veh.id, t.id)}
-                        title={t.name}
-                        className={`h-4 w-4 rounded-[2px] border transition ${
-                          veh.liveryId === t.id
-                            ? "border-white scale-110"
-                            : "border-black/60 opacity-60 hover:opacity-100"
-                        }`}
-                        style={{ backgroundColor: t.hex }}
-                      />
-                    ))}
-                  </div>
+              <div
+                className="mt-4 pt-3.5 border-t border-white/[0.07] flex items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="spec-label">Livery Accent</span>
+                <div className="flex items-center gap-2">
+                  {LIVERY_THEMES.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => updateVehicleLivery(veh.id, t.id)}
+                      title={t.name}
+                      className={`h-4.5 w-4.5 rounded-full transition-all ${
+                        veh.liveryId === t.id
+                          ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#0f131b]"
+                          : "opacity-45 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: t.hex }}
+                    />
+                  ))}
                 </div>
               </div>
             </div>
@@ -347,19 +345,25 @@ export function GarageView() {
         })}
       </div>
 
-      {/* Google Account, Drive Sync & Peer Opt-In Privacy */}
+      {/* Google Account, Drive Sync & Privacy */}
       <DriveSyncPanel />
 
-      {/* Data Backup & Restore + Affiliate Ledger */}
+      {/* Backup & Partner Clicks */}
       <div className="grid gap-4 md:grid-cols-3">
-        <div className={`panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${state.personalMode ? "md:col-span-3" : "md:col-span-2"}`}>
+        <div
+          className={`panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            state.personalMode ? "md:col-span-3" : "md:col-span-2"
+          }`}
+        >
           <div>
             <div className="spec-label">Local Backup & Portability</div>
-            <div className="text-xs text-[#9aa3b2] mt-0.5">
-              Export your entire fleet, logs, receipts, documents & routes as JSON, or restore a previous backup.
-            </div>
+            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+              Export your complete fleet, fuel logs, bills, documents & routes as JSON, or restore a previous backup.
+            </p>
             {backupNotice && (
-              <div className="text-[11px] text-accent font-semibold mt-1">{backupNotice}</div>
+              <div className="mt-2">
+                <StatusPill tone="brand">{backupNotice}</StatusPill>
+              </div>
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -370,267 +374,169 @@ export function GarageView() {
               className="hidden"
               onChange={(e) => handleRestoreFile(e.target.files?.[0])}
             />
-            <button
-              onClick={() => restoreInputRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-sm border border-[#2f3642] bg-[#161a20] px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-zinc-200 hover:border-accent"
-            >
+            <button onClick={() => restoreInputRef.current?.click()} className="btn-secondary px-3.5 py-2.5">
               <Upload className="h-3.5 w-3.5" /> Restore
             </button>
-            <button
-              onClick={() => exportBackupJson(state)}
-              className="flex items-center gap-1.5 rounded-sm bg-accent px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-accent-ink hover:bg-accent-hover"
-            >
+            <button onClick={() => exportBackupJson(state)} className="btn-brand px-3.5 py-2.5">
               <Download className="h-3.5 w-3.5" /> Backup JSON
             </button>
           </div>
         </div>
 
         {!state.personalMode && (
-          <div className="panel p-4 flex items-center justify-between">
+          <div className="panel p-5 flex items-center justify-between">
             <div>
               <div className="spec-label">Partner Referrals</div>
-              <div className="text-[11px] text-[#9ca7b8] mt-0.5">Demo click count</div>
+              <div className="text-xs text-zinc-400 mt-1">Tracked locally</div>
             </div>
-            <div className="text-xl font-bold text-accent telemetry-num">
+            <div className="text-2xl font-bold text-brand telemetry-num">
               {totalAffiliateClicks}
             </div>
           </div>
         )}
       </div>
 
-      {/* Add Bike / Car Modal */}
+      {/* Add Vehicle Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-lg border border-[#323946] bg-[#14171c] p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#262b34]">
-              <h2 className="text-sm font-black uppercase tracking-[0.12em] text-white">
-                Add Vehicle to Garage
-              </h2>
-              <button onClick={() => setShowAddModal(false)} className="p-1 text-[#7c8594] hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
+        <Modal
+          title="Add Vehicle to Garage"
+          subtitle="Pick from the catalog or add any custom build"
+          onClose={() => setShowAddModal(false)}
+          maxWidth="max-w-lg"
+        >
+          <form onSubmit={handleAddSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-2.5">
+              {(["bike", "car"] as VehicleKind[]).map((k) => {
+                const Icon = k === "car" ? Car : BikeIcon;
+                const active = kind === k;
+                return (
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => handleKindChange(k)}
+                    className={`flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold border transition ${
+                      active
+                        ? "border-brand-soft bg-brand-soft text-white"
+                        : "border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {k === "car" ? "Car" : "Motorcycle"}
+                  </button>
+                );
+              })}
             </div>
 
-            <form onSubmit={handleAddSubmit} className="space-y-4">
-              {/* Type toggle */}
-              <div className="grid grid-cols-2 gap-2">
-                {(["bike", "car"] as VehicleKind[]).map((k) => {
-                  const Icon = k === "car" ? Car : BikeIcon;
-                  const active = kind === k;
-                  return (
+            <div className="flex items-center gap-1.5 rounded-xl bg-white/[0.03] border border-white/[0.07] p-1">
+              {(["preset", "custom"] as const).map((m) => (
+                <button
+                  type="button"
+                  key={m}
+                  onClick={() => setAddMode(m)}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    addMode === m ? "bg-white/[0.1] text-white" : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {m === "preset" ? "From Catalog" : `Custom ${kind === "car" ? "Car" : "Bike"}`}
+                </button>
+              ))}
+            </div>
+
+            {addMode === "preset" ? (
+              <Field label="Model">
+                <select
+                  value={selectedModelId}
+                  onChange={(e) => setSelectedModelId(e.target.value as VehicleModelId)}
+                  className={inputCls}
+                >
+                  {presetsForKind.map((p) => (
+                    <option key={p.modelId} value={p.modelId}>
+                      {p.brand} {p.model} ({p.engineLabel} · {p.fuelType})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Make / Brand">
+                    <input type="text" required value={customBrand} onChange={(e) => setCustomBrand(e.target.value)} placeholder={kind === "car" ? "Skoda" : "Yamaha"} className={inputCls} />
+                  </Field>
+                  <Field label="Model">
+                    <input type="text" required value={customModel} onChange={(e) => setCustomModel(e.target.value)} placeholder={kind === "car" ? "Octavia RS" : "MT-03"} className={inputCls} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <Field label="Engine">
+                    <input type="text" value={customEngine} onChange={(e) => setCustomEngine(e.target.value)} placeholder={kind === "car" ? "2.0L TSI" : "321 cc"} className={inputCls} />
+                  </Field>
+                  <Field label="Fuel">
+                    <select value={customFuel} onChange={(e) => setCustomFuel(e.target.value as typeof customFuel)} className={inputCls}>
+                      <option value="Petrol">Petrol</option>
+                      <option value="Diesel">Diesel</option>
+                      <option value="E20">E20</option>
+                      <option value="CNG">CNG</option>
+                    </select>
+                  </Field>
+                  <Field label="Tank (L)">
+                    <input type="number" value={customTank} onChange={(e) => setCustomTank(e.target.value)} className={`${inputCls} telemetry-num`} />
+                  </Field>
+                </div>
+                <Field label="Transmission">
+                  <input type="text" value={customTrans} onChange={(e) => setCustomTrans(e.target.value)} placeholder="6-spd MT / 7-spd DSG" className={inputCls} />
+                </Field>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Nickname">
+                <input type="text" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="Daily / Touring" className={inputCls} />
+              </Field>
+              <Field label="Year">
+                <input type="number" value={year} onChange={(e) => setYear(e.target.value)} className={`${inputCls} telemetry-num`} />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Odometer (km)">
+                <input type="number" value={odometer} onChange={(e) => setOdometer(e.target.value)} className={`${inputCls} telemetry-num`} />
+              </Field>
+              <Field label="Reg. Number">
+                <input type="text" value={regNo} onChange={(e) => setRegNo(e.target.value)} placeholder="MH 02 AB 1234" className={`${inputCls} uppercase telemetry-num`} />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 items-end">
+              <Field label="Paint / Trim">
+                <input type="text" value={color} onChange={(e) => setColor(e.target.value)} className={inputCls} />
+              </Field>
+              <div>
+                <label className="spec-label block mb-1.5">Cluster Color</label>
+                <div className="flex items-center gap-2.5 h-[42px] px-1">
+                  {LIVERY_THEMES.map((t) => (
                     <button
                       type="button"
-                      key={k}
-                      onClick={() => handleKindChange(k)}
-                      className={`flex items-center justify-center gap-2 py-2.5 text-xs font-bold uppercase tracking-wider border transition ${
-                        active
-                          ? "border-accent bg-accent-soft text-white"
-                          : "border-[#2a303b] bg-[#0e1115] text-[#7c8594] hover:text-white"
+                      key={t.id}
+                      onClick={() => setLiveryId(t.id)}
+                      className={`h-6 w-6 rounded-full transition-all ${
+                        liveryId === t.id
+                          ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#11151d]"
+                          : "opacity-50 hover:opacity-100"
                       }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {k === "car" ? "Car" : "Motorcycle"}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Preset vs Custom */}
-              <div className="flex items-center gap-2 border-b border-[#262b34] pb-2">
-                <button
-                  type="button"
-                  onClick={() => setAddMode("preset")}
-                  className={`text-[11px] font-bold uppercase tracking-wider pb-1 ${
-                    addMode === "preset" ? "text-accent border-b-2 border-accent" : "text-[#6d7685]"
-                  }`}
-                >
-                  From Catalog
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddMode("custom")}
-                  className={`text-[11px] font-bold uppercase tracking-wider pb-1 ml-3 ${
-                    addMode === "custom" ? "text-accent border-b-2 border-accent" : "text-[#6d7685]"
-                  }`}
-                >
-                  Custom {kind === "car" ? "Car" : "Bike"}
-                </button>
-              </div>
-
-              {addMode === "preset" ? (
-                <div>
-                  <label className="spec-label block mb-1.5">Model</label>
-                  <select
-                    value={selectedModelId}
-                    onChange={(e) => setSelectedModelId(e.target.value as VehicleModelId)}
-                    className={inputCls}
-                  >
-                    {presetsForKind.map((p) => (
-                      <option key={p.modelId} value={p.modelId}>
-                        {p.brand} {p.model} ({p.engineLabel} · {p.fuelType})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="spec-label block mb-1.5">Make / Brand</label>
-                      <input
-                        type="text"
-                        required
-                        value={customBrand}
-                        onChange={(e) => setCustomBrand(e.target.value)}
-                        placeholder={kind === "car" ? "Skoda" : "Yamaha"}
-                        className={inputCls}
-                      />
-                    </div>
-                    <div>
-                      <label className="spec-label block mb-1.5">Model</label>
-                      <input
-                        type="text"
-                        required
-                        value={customModel}
-                        onChange={(e) => setCustomModel(e.target.value)}
-                        placeholder={kind === "car" ? "Octavia RS" : "MT-03"}
-                        className={inputCls}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="spec-label block mb-1.5">Engine</label>
-                      <input
-                        type="text"
-                        value={customEngine}
-                        onChange={(e) => setCustomEngine(e.target.value)}
-                        placeholder={kind === "car" ? "2.0L TSI" : "321 cc"}
-                        className={inputCls}
-                      />
-                    </div>
-                    <div>
-                      <label className="spec-label block mb-1.5">Fuel</label>
-                      <select
-                        value={customFuel}
-                        onChange={(e) => setCustomFuel(e.target.value as typeof customFuel)}
-                        className={inputCls}
-                      >
-                        <option value="Petrol">Petrol</option>
-                        <option value="Diesel">Diesel</option>
-                        <option value="E20">E20</option>
-                        <option value="CNG">CNG</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="spec-label block mb-1.5">Tank (L)</label>
-                      <input
-                        type="number"
-                        value={customTank}
-                        onChange={(e) => setCustomTank(e.target.value)}
-                        className={`${inputCls} telemetry-num`}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="spec-label block mb-1.5">Transmission</label>
-                    <input
-                      type="text"
-                      value={customTrans}
-                      onChange={(e) => setCustomTrans(e.target.value)}
-                      placeholder="6-spd MT / 7-spd DSG"
-                      className={inputCls}
+                      style={{ backgroundColor: t.hex }}
+                      title={t.name}
                     />
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="spec-label block mb-1.5">Nickname</label>
-                  <input
-                    type="text"
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="e.g. Daily / Touring"
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="spec-label block mb-1.5">Year</label>
-                  <input
-                    type="number"
-                    value={year}
-                    onChange={(e) => setYear(e.target.value)}
-                    className={`${inputCls} telemetry-num`}
-                  />
+                  ))}
                 </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="spec-label block mb-1.5">Odometer (km)</label>
-                  <input
-                    type="number"
-                    value={odometer}
-                    onChange={(e) => setOdometer(e.target.value)}
-                    className={`${inputCls} telemetry-num`}
-                  />
-                </div>
-                <div>
-                  <label className="spec-label block mb-1.5">Reg. Number</label>
-                  <input
-                    type="text"
-                    value={regNo}
-                    onChange={(e) => setRegNo(e.target.value)}
-                    placeholder="MH 02 AB 1234"
-                    className={`${inputCls} uppercase telemetry-num`}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 items-end">
-                <div>
-                  <label className="spec-label block mb-1.5">Paint / Trim</label>
-                  <input
-                    type="text"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="spec-label block mb-1.5">Cluster Color</label>
-                  <div className="flex items-center gap-2 h-[38px]">
-                    {LIVERY_THEMES.map((t) => (
-                      <button
-                        type="button"
-                        key={t.id}
-                        onClick={() => setLiveryId(t.id)}
-                        className={`h-6 w-6 rounded-[2px] border transition ${
-                          liveryId === t.id ? "border-white scale-110" : "border-black/60 opacity-60"
-                        }`}
-                        style={{ backgroundColor: t.hex }}
-                        title={t.name}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink transition-colors"
-              >
-                Add to Fleet
-              </button>
-            </form>
-          </div>
-        </div>
+            <button type="submit" className="btn-brand w-full py-3 mt-1">
+              Add to Fleet
+            </button>
+          </form>
+        </Modal>
       )}
     </div>
   );
 }
-
-const inputCls =
-  "w-full rounded-sm border border-[#2f3642] bg-[#0c0f13] px-3 py-2 text-sm text-white focus:border-accent focus:outline-none";

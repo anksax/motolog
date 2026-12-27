@@ -1,11 +1,30 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "MotoLog — Bike Tracker, Accessories & Routes",
+  title: "MotoLog — Precision Vehicle Telemetry & Garage",
   description:
-    "Track fuel, mileage, service costs & reminders, compare with same-bike owners, explore problem-solving accessories, and record motorcycle routes.",
+    "Track fuel economy, maintenance costs & reminders, vehicle documents, analytics, GPS routes, same-model benchmarks, and enthusiast clubs.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -15,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B0D11",
+  themeColor: "#08090C",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -27,8 +46,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-[#0B0D11] text-zinc-100 font-sans selection:bg-orange-500/30 selection:text-orange-100">
+    <html
+      lang="en"
+      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-[#08090C] text-zinc-100 font-sans antialiased overflow-x-hidden">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

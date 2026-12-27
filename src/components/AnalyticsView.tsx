@@ -2,17 +2,26 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { Calculator, Fuel, Plus, Trash2, TrendingUp } from "lucide-react";
+import {
+  Award,
+  BarChart3,
+  Calculator,
+  Fuel,
+  MapPin,
+  Plus,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
 import { useApp } from "@/lib/store";
 import {
   computeFuelStats,
@@ -22,6 +31,7 @@ import {
 } from "@/lib/metrics";
 import { ExpenseCategory, ExtraExpense, FuelLog, ServiceLog } from "@/lib/types";
 import { COMMUNITY_BENCHMARKS } from "@/lib/seed-data";
+import { chartTooltipStyle, compactInputCls, StatusPill } from "./ui";
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Tolls",
@@ -33,6 +43,8 @@ const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Road Tax",
   "Other",
 ];
+
+const TRIP_PRESETS = [120, 280, 420, 750, 1200];
 
 interface AnalyticsViewProps {
   fuelLogs: FuelLog[];
@@ -89,12 +101,15 @@ export function AnalyticsView({
     const litres = tripMileage > 0 ? km / tripMileage : 0;
     const cost = litres * rate;
     const rangePerTank = activeBike.tankCapacityL * tripMileage;
-    const stops = rangePerTank > 0 ? Math.max(0, Math.ceil(km / (rangePerTank * 0.85)) - 1) : 0;
+    const stops =
+      rangePerTank > 0 ? Math.max(0, Math.ceil(km / (rangePerTank * 0.85)) - 1) : 0;
+    const tanksNeeded = rangePerTank > 0 ? Number((km / rangePerTank).toFixed(1)) : 0;
     return {
       litres: Number(litres.toFixed(1)),
       cost: Math.round(cost),
       rangePerTank: Math.round(rangePerTank),
       stops,
+      tanksNeeded,
     };
   }, [tripKm, tripRate, tripMileage, activeBike.tankCapacityL]);
 
@@ -129,103 +144,100 @@ export function AnalyticsView({
       {/* Row 1: Monthly Spend + Fuel Price Trend */}
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="panel p-5">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
             <div>
               <div className="spec-label">Monthly Breakdown</div>
-              <h2 className="text-sm font-bold text-white mt-0.5">
-                Fuel vs Service vs Other (₹)
+              <h2 className="font-display text-base font-bold text-white mt-0.5 flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-accent" />
+                Fuel vs Service vs Other
               </h2>
             </div>
-            <div className="flex items-center gap-3 text-[10px] text-[#8a94a6]">
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2" style={{ backgroundColor: activeLivery.hex }} /> Fuel
+            <div className="flex items-center gap-3 text-[10px] font-medium text-zinc-400">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: activeLivery.hex }} /> Fuel
               </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 bg-[#4a6fa5]" /> Service
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-sky-400" /> Service
               </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2 w-2 bg-[#6d7685]" /> Other
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-brand" /> Other
               </span>
             </div>
           </div>
 
           {monthlyData.length > 0 ? (
-            <div className="h-56 w-full">
+            <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyData} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="#222730" strokeDasharray="2 4" vertical={false} />
-                  <XAxis dataKey="label" stroke="#6d7685" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#6d7685" fontSize={11} tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 5" vertical={false} />
+                  <XAxis dataKey="label" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#101317",
-                      border: "1px solid #323946",
-                      borderRadius: "2px",
-                      fontSize: "12px",
-                    }}
+                    contentStyle={chartTooltipStyle}
+                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
                     formatter={(val: number, name: string) => [formatInr(val), name]}
                   />
-                  <Bar dataKey="fuel" name="Fuel" stackId="a" fill={activeLivery.hex} />
-                  <Bar dataKey="service" name="Service" stackId="a" fill="#4a6fa5" />
-                  <Bar dataKey="other" name="Other" stackId="a" fill="#6d7685" />
+                  <Bar dataKey="fuel" name="Fuel" stackId="a" fill={activeLivery.hex} radius={[0, 0, 4, 4]} />
+                  <Bar dataKey="service" name="Service" stackId="a" fill="#38bdf8" />
+                  <Bar dataKey="other" name="Other" stackId="a" fill="#a855f7" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-xs text-[#6d7685]">
+            <div className="h-52 flex items-center justify-center text-xs text-zinc-500">
               Log fuel or service entries to see monthly spend.
             </div>
           )}
         </div>
 
         <div className="panel p-5">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-5">
             <div>
               <div className="spec-label">Market Trend</div>
-              <h2 className="text-sm font-bold text-white mt-0.5 flex items-center gap-1.5">
-                <TrendingUp className="h-3.5 w-3.5 text-accent" />
+              <h2 className="font-display text-base font-bold text-white mt-0.5 flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-brand" />
                 Fuel Price per Litre (₹/L)
               </h2>
             </div>
-            <span className="text-xs font-bold text-white telemetry-num">
-              Latest: ₹{lastPrice}
-            </span>
+            <StatusPill tone="brand">Latest ₹{lastPrice}</StatusPill>
           </div>
 
           {priceTrendData.length >= 2 ? (
-            <div className="h-56 w-full">
+            <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={priceTrendData} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="#222730" strokeDasharray="2 4" />
-                  <XAxis dataKey="date" stroke="#6d7685" fontSize={11} tickLine={false} />
+                <AreaChart data={priceTrendData} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#a855f7" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#a855f7" stopOpacity={0.01} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 5" vertical={false} />
+                  <XAxis dataKey="date" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis
-                    stroke="#6d7685"
+                    stroke="#71717a"
                     fontSize={11}
                     tickLine={false}
                     axisLine={false}
                     domain={["dataMin - 1", "dataMax + 1"]}
                   />
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#101317",
-                      border: "1px solid #323946",
-                      borderRadius: "2px",
-                      fontSize: "12px",
-                    }}
+                    contentStyle={chartTooltipStyle}
                     formatter={(val: number) => [`₹${val}/L`, "Rate"]}
                   />
-                  <Line
-                    type="linear"
+                  <Area
+                    type="monotone"
                     dataKey="price"
-                    stroke={activeLivery.hex}
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: "#0d0f12", stroke: activeLivery.hex, strokeWidth: 2 }}
+                    stroke="#a855f7"
+                    strokeWidth={2.5}
+                    fill="url(#priceFill)"
+                    dot={{ r: 3.5, fill: "#0d1016", stroke: "#a855f7", strokeWidth: 2 }}
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-48 flex items-center justify-center text-xs text-[#6d7685]">
+            <div className="h-52 flex items-center justify-center text-xs text-zinc-500">
               Add at least 2 fills to chart fuel price trend.
             </div>
           )}
@@ -236,43 +248,47 @@ export function AnalyticsView({
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="panel p-5">
           <div className="spec-label">Octane / Blend Analysis</div>
-          <h2 className="text-sm font-bold text-white mt-0.5 mb-3 flex items-center gap-1.5">
-            <Fuel className="h-3.5 w-3.5 text-accent" />
-            Fuel Grade Efficiency Comparison
+          <h2 className="font-display text-base font-bold text-white mt-0.5 mb-4 flex items-center gap-2">
+            <Fuel className="h-4 w-4 text-accent" />
+            Fuel Grade Leaderboard
           </h2>
 
           {fuelStats.gradeStats.length > 0 ? (
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[#262b34] text-[10px] font-bold uppercase tracking-wider text-[#7c8594]">
-                  <th className="py-2">Grade</th>
-                  <th className="py-2 text-center">Fills</th>
-                  <th className="py-2 text-right">Avg km/L</th>
-                  <th className="py-2 text-right">Avg ₹/L</th>
-                  <th className="py-2 text-right">₹/km</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1f242d] telemetry-num">
-                {fuelStats.gradeStats.map((g, idx) => (
-                  <tr key={g.grade}>
-                    <td className="py-2.5 font-bold text-white">
-                      {g.grade}
-                      {idx === 0 && (
-                        <span className="ml-1.5 bg-accent-soft text-accent px-1 py-0.5 text-[9px] font-bold uppercase">
-                          Best
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 text-center text-[#8a94a6]">{g.fills}</td>
-                    <td className="py-2.5 text-right font-bold text-accent">{g.avgMileage}</td>
-                    <td className="py-2.5 text-right text-zinc-300">₹{g.avgPricePerLitre}</td>
-                    <td className="py-2.5 text-right text-zinc-200">₹{g.avgCostPerKm}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.06] text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <th className="py-2.5">Grade</th>
+                    <th className="py-2.5 text-center">Fills</th>
+                    <th className="py-2.5 text-right">Avg km/L</th>
+                    <th className="py-2.5 text-right">Avg ₹/L</th>
+                    <th className="py-2.5 text-right">₹/km</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] telemetry-num">
+                  {fuelStats.gradeStats.map((g, idx) => (
+                    <tr key={g.grade} className="hover:bg-white/[0.025] transition-colors">
+                      <td className="py-3 font-semibold text-white">
+                        <span className="inline-flex items-center gap-1.5">
+                          {g.grade}
+                          {idx === 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft border border-accent-soft px-2 py-0.5 text-[9px] font-bold text-accent">
+                              <Award className="h-2.5 w-2.5" /> Best
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="py-3 text-center text-zinc-400">{g.fills}</td>
+                      <td className="py-3 text-right font-bold text-accent">{g.avgMileage}</td>
+                      <td className="py-3 text-right text-zinc-300">₹{g.avgPricePerLitre}</td>
+                      <td className="py-3 text-right text-zinc-100">₹{g.avgCostPerKm}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <p className="text-xs text-[#6d7685] py-6">
+            <p className="text-xs text-zinc-500 py-8 text-center">
               Tag fuel grades when logging fills to compare real efficiency.
             </p>
           )}
@@ -280,132 +296,175 @@ export function AnalyticsView({
 
         <div className="panel p-5">
           <div className="spec-label">Station Ledger</div>
-          <h2 className="text-sm font-bold text-white mt-0.5 mb-3">
+          <h2 className="font-display text-base font-bold text-white mt-0.5 mb-4 flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-brand" />
             Saved Stations & Prices
           </h2>
           {fuelStats.stationStats.length > 0 ? (
-            <div className="divide-y divide-[#1f242d] text-xs">
+            <div className="space-y-2">
               {fuelStats.stationStats.map((st) => (
-                <div key={st.station} className="py-2.5 flex items-center justify-between gap-3">
+                <div
+                  key={st.station}
+                  className="panel-inset px-3.5 py-2.5 flex items-center justify-between gap-3"
+                >
                   <div className="min-w-0">
-                    <div className="font-semibold text-white truncate">{st.station}</div>
-                    <div className="text-[10px] text-[#7c8594] telemetry-num">
+                    <div className="text-xs font-semibold text-white truncate">
+                      {st.station}
+                    </div>
+                    <div className="text-[10px] text-zinc-500 telemetry-num mt-0.5">
                       {st.fills} fills · Last {formatDateDdMm(st.lastDate, true)}
                     </div>
                   </div>
                   <div className="text-right shrink-0 telemetry-num">
-                    <div className="font-bold text-white">₹{st.avgPricePerLitre}/L</div>
-                    <div className="text-[10px] text-[#7c8594]">last ₹{st.lastPricePerLitre}</div>
+                    <div className="text-xs font-bold text-white">₹{st.avgPricePerLitre}/L</div>
+                    <div className="text-[10px] text-zinc-500">last ₹{st.lastPricePerLitre}</div>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[#6d7685] py-6">No station data yet.</p>
+            <p className="text-xs text-zinc-500 py-8 text-center">No station data yet.</p>
           )}
         </div>
       </div>
 
-      {/* Row 3: Trip Cost Estimator + Extra Expenses (TCO) */}
+      {/* Row 3: Interactive Trip Estimator + TCO Expenses */}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 panel p-5">
           <div className="spec-label">Range Calculator</div>
-          <h2 className="text-sm font-bold text-white mt-0.5 mb-3 flex items-center gap-1.5">
-            <Calculator className="h-3.5 w-3.5 text-accent" />
+          <h2 className="font-display text-base font-bold text-white mt-0.5 mb-4 flex items-center gap-2">
+            <Calculator className="h-4 w-4 text-accent" />
             Trip Cost Estimator
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="spec-label">Distance</label>
+                <span className="text-sm font-bold text-white telemetry-num">
+                  {Number(tripKm) || 0} km
+                </span>
+              </div>
+              <input
+                type="range"
+                min={20}
+                max={2000}
+                step={10}
+                value={Math.min(2000, Math.max(20, Number(tripKm) || 420))}
+                onChange={(e) => setTripKm(e.target.value)}
+                className="w-full telemetry-slider"
+              />
+              <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
+                {TRIP_PRESETS.map((km) => (
+                  <button
+                    key={km}
+                    type="button"
+                    onClick={() => setTripKm(String(km))}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold telemetry-num transition ${
+                      Number(tripKm) === km
+                        ? "bg-accent text-accent-ink"
+                        : "bg-white/[0.04] border border-white/[0.08] text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {km} km
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="spec-label block mb-1">Trip Distance (km)</label>
+                <label className="spec-label block mb-1.5">Exact km</label>
                 <input
                   type="number"
                   value={tripKm}
                   onChange={(e) => setTripKm(e.target.value)}
-                  className={inputCls}
+                  className={compactInputCls}
                 />
               </div>
               <div>
-                <label className="spec-label block mb-1">Fuel Rate (₹/L)</label>
+                <label className="spec-label block mb-1.5">Fuel Rate (₹/L)</label>
                 <input
                   type="number"
                   step="0.1"
                   value={tripRate}
                   onChange={(e) => setTripRate(e.target.value)}
-                  className={inputCls}
+                  className={compactInputCls}
                 />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-white/[0.03] border border-white/[0.06] p-1">
               {(["City", "Mixed", "Highway"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setTripMode(m)}
-                  className={`py-1.5 text-[10px] font-bold uppercase tracking-wider border transition ${
+                  className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
                     tripMode === m
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-[#2a303b] bg-[#0e1115] text-[#7c8594]"
+                      ? "bg-accent text-accent-ink shadow-accent"
+                      : "text-zinc-400 hover:text-white"
                   }`}
                 >
                   {m}
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-2 border border-[#262b34] bg-[#0f1216] mt-2">
-              <div className="p-3 border-r border-b border-[#262b34]">
-                <div className="spec-label">Est. Fuel Cost</div>
-                <div className="text-lg font-bold text-accent telemetry-num mt-0.5">
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="panel-inset p-3.5 border-accent-soft bg-accent-soft">
+                <div className="spec-label text-accent">Est. Fuel Cost</div>
+                <div className="text-xl font-bold text-accent telemetry-num mt-1">
                   {formatInr(tripCalc.cost)}
                 </div>
               </div>
-              <div className="p-3 border-b border-[#262b34]">
+              <div className="panel-inset p-3.5">
                 <div className="spec-label">Fuel Needed</div>
-                <div className="text-lg font-bold text-white telemetry-num mt-0.5">
-                  {tripCalc.litres} L
+                <div className="text-xl font-bold text-white telemetry-num mt-1">
+                  {tripCalc.litres} <span className="text-xs font-normal text-zinc-400">L</span>
                 </div>
               </div>
-              <div className="p-3 border-r border-[#262b34]">
+              <div className="panel-inset p-3.5">
                 <div className="spec-label">Tank Range</div>
-                <div className="text-sm font-bold text-zinc-200 telemetry-num mt-0.5">
+                <div className="text-sm font-bold text-zinc-100 telemetry-num mt-1">
                   ~{tripCalc.rangePerTank} km
                 </div>
               </div>
-              <div className="p-3">
+              <div className="panel-inset p-3.5">
                 <div className="spec-label">Refuel Stops</div>
-                <div className="text-sm font-bold text-zinc-200 telemetry-num mt-0.5">
-                  {tripCalc.stops} ({tripMileage} km/L)
+                <div className="text-sm font-bold text-zinc-100 telemetry-num mt-1">
+                  {tripCalc.stops} · <span className="text-zinc-400">{tripMileage} km/L</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Extra Expenses (Tolls / Parking / Fines / Detailing) */}
+        {/* Extra Expenses (TCO) */}
         <div className="lg:col-span-7 panel p-5">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <div className="spec-label">Total Cost of Ownership</div>
-              <h2 className="text-sm font-bold text-white mt-0.5">
-                Tolls, Parking, Fines & Other ({formatInr(totalExtra)})
+              <h2 className="font-display text-base font-bold text-white mt-0.5">
+                Tolls, Parking, Fines & Other{" "}
+                <span className="text-accent telemetry-num">({formatInr(totalExtra)})</span>
               </h2>
             </div>
             <button
               onClick={() => setShowExpForm((v) => !v)}
-              className="flex items-center gap-1 rounded-sm border border-[#313845] bg-[#1a1f26] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-200 hover:border-accent"
+              className="btn-secondary px-3 py-1.5 text-[11px]"
             >
-              <Plus className="h-3 w-3 text-accent" />
+              <Plus className="h-3.5 w-3.5 text-brand" />
               {showExpForm ? "Close" : "Add Expense"}
             </button>
           </div>
 
           {showExpForm && (
-            <form onSubmit={handleAddExpense} className="panel-inset p-3 mb-3 space-y-2.5">
+            <form onSubmit={handleAddExpense} className="panel-inset p-3.5 mb-4 space-y-2.5 animate-modal-in">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <select
                   value={eCat}
                   onChange={(e) => setECat(e.target.value as ExpenseCategory)}
-                  className={inputCls}
+                  className={compactInputCls}
                 >
                   {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -417,13 +476,13 @@ export function AnalyticsView({
                   placeholder="Amount (₹)"
                   value={eAmount}
                   onChange={(e) => setEAmount(e.target.value)}
-                  className={inputCls}
+                  className={compactInputCls}
                 />
                 <input
                   type="date"
                   value={eDate}
                   onChange={(e) => setEDate(e.target.value)}
-                  className={`${inputCls} col-span-2 sm:col-span-1`}
+                  className={`${compactInputCls} col-span-2 sm:col-span-1`}
                 />
               </div>
               <div className="flex gap-2">
@@ -432,40 +491,44 @@ export function AnalyticsView({
                   placeholder="Description (e.g. Expressway toll, Ceramic wash)"
                   value={eTitle}
                   onChange={(e) => setETitle(e.target.value)}
-                  className={`${inputCls} flex-1`}
+                  className={`${compactInputCls} flex-1`}
                 />
-                <button
-                  type="submit"
-                  className="rounded-sm bg-accent px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-accent-ink shrink-0"
-                >
+                <button type="submit" className="btn-brand px-4 py-2 shrink-0">
                   Save
                 </button>
               </div>
             </form>
           )}
 
-          <div className="divide-y divide-[#1f242d] text-xs">
+          <div className="space-y-2">
             {expenses.map((exp) => (
-              <div key={exp.id} className="py-2.5 flex items-center justify-between gap-3">
+              <div
+                key={exp.id}
+                className="panel-inset px-3.5 py-3 flex items-center justify-between gap-3"
+              >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="border border-[#2f3642] bg-[#0e1115] px-1.5 py-0.5 text-[9px] font-bold uppercase text-zinc-300">
+                    <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-zinc-300 shrink-0">
                       {exp.category}
                     </span>
-                    <span className="font-semibold text-white truncate">{exp.title}</span>
+                    <span className="text-xs font-semibold text-white truncate">
+                      {exp.title}
+                    </span>
                   </div>
-                  <div className="text-[10px] text-[#7c8594] telemetry-num mt-0.5">
+                  <div className="text-[10px] text-zinc-500 telemetry-num mt-1">
                     {formatDateDdMm(exp.date, true)}
-                    {exp.odometerKm ? ` · ${exp.odometerKm.toLocaleString("en-IN")} km` : ""}
+                    {exp.odometerKm
+                      ? ` · ${exp.odometerKm.toLocaleString("en-IN")} km`
+                      : ""}
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-bold text-white telemetry-num">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="text-xs font-bold text-white telemetry-num">
                     {formatInr(exp.amount)}
                   </span>
                   <button
                     onClick={() => deleteExpense(exp.id)}
-                    className="p-1 text-[#5c6575] hover:text-rose-400"
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -473,7 +536,7 @@ export function AnalyticsView({
               </div>
             ))}
             {expenses.length === 0 && (
-              <p className="text-xs text-[#6d7685] py-6">
+              <p className="text-xs text-zinc-500 py-8 text-center">
                 No extra expenses logged yet. Add tolls, parking, or detailing costs to track true cost/km.
               </p>
             )}
@@ -483,6 +546,3 @@ export function AnalyticsView({
     </div>
   );
 }
-
-const inputCls =
-  "w-full rounded-sm border border-[#2f3642] bg-[#0c0f13] px-2.5 py-1.5 text-xs text-white telemetry-num focus:border-accent focus:outline-none";

@@ -30,27 +30,29 @@ export default function HomePage() {
       onTabChange={setActiveTab}
       onQuickAction={handleQuickAction}
     >
-      {activeTab === "tracker" && (
-        <TrackerView
-          quickAction={
-            quickSignal && quickSignal.action !== "route"
-              ? { kind: quickSignal.action, nonce: quickSignal.nonce }
-              : null
-          }
-        />
-      )}
-      {activeTab === "routes" && (
-        <RoutesView
-          quickOpenLogNonce={
-            quickSignal && quickSignal.action === "route"
-              ? quickSignal.nonce
-              : null
-          }
-        />
-      )}
-      {activeTab === "garage" && <GarageView />}
-      {activeTab === "peers" && <PeersView />}
-      {activeTab === "community" && <CommunityView />}
+      <div key={activeTab} className="animate-view-in">
+        {activeTab === "tracker" && (
+          <TrackerView
+            quickAction={
+              quickSignal && quickSignal.action !== "route"
+                ? { kind: quickSignal.action, nonce: quickSignal.nonce }
+                : null
+            }
+          />
+        )}
+        {activeTab === "routes" && (
+          <RoutesView
+            quickOpenLogNonce={
+              quickSignal && quickSignal.action === "route"
+                ? quickSignal.nonce
+                : null
+            }
+          />
+        )}
+        {activeTab === "garage" && <GarageView />}
+        {activeTab === "peers" && <PeersView />}
+        {activeTab === "community" && <CommunityView />}
+      </div>
     </AppShell>
   );
 }

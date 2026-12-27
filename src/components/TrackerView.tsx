@@ -3,22 +3,28 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Bell,
   Bike as BikeIcon,
   Calendar,
   CalendarPlus,
   Car,
-  Download,
   CheckCircle2,
+  Download,
+  Droplets,
   FileText,
   Fuel,
+  Gauge,
+  IndianRupee,
   Paperclip,
   Plus,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  TrendingUp,
   Users,
+  Wallet,
   Wrench,
-  X,
 } from "lucide-react";
 import {
   Area,
@@ -46,6 +52,7 @@ import { exportCalendarIcs, exportFuelCsv, exportServiceCsv } from "@/lib/export
 import { detectVehicleAnomalies } from "@/lib/intelligence";
 import { openVehiclePassport } from "@/lib/passport";
 import { AnalyticsView } from "./AnalyticsView";
+import { chartTooltipStyle, Field, inputCls, Modal, StatusPill } from "./ui";
 
 const FUEL_GRADES: FuelGrade[] = ["Regular", "XP95", "Power95", "V-Power", "Speed97", "Diesel", "E20"];
 
@@ -196,6 +203,10 @@ export function TrackerView({
     return Number((fuelAfterFirst / dist + avgSrvPerKm).toFixed(2));
   }, [fuelStats, serviceStats, extraSpend, activeBike.currentOdometerKm, benchmark.avgCostPerKmInr]);
 
+  const totalSpend = fuelStats.totalFuelSpend + serviceStats.totalServiceSpend + extraSpend;
+  const fuelSharePct = totalSpend > 0 ? Math.round((fuelStats.totalFuelSpend / totalSpend) * 100) : 0;
+  const srvSharePct = totalSpend > 0 ? Math.round((serviceStats.totalServiceSpend / totalSpend) * 100) : 0;
+
   const mileageDelta =
     fuelStats.avgMileage > 0
       ? Number((fuelStats.avgMileage - benchmark.avgMileageKmpl).toFixed(1))
@@ -310,6 +321,7 @@ export function TrackerView({
       setSubTab("docs");
       setModal("document");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickAction, activeBike.currentOdometerKm, activeBike.kind]);
 
   function handleAddFuel(e: React.FormEvent) {
@@ -422,88 +434,86 @@ export function TrackerView({
 
   const VehicleIcon = activeBike.kind === "car" ? Car : BikeIcon;
 
+  const tabs: { id: SubTab; label: string; badge?: number }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "fuel", label: `Fuel Log (${bikeFuelLogs.length})` },
+    {
+      id: "service",
+      label: "Service & Alerts",
+      badge: urgentCount > 0 ? urgentCount : undefined,
+    },
+    { id: "analytics", label: "Analytics" },
+    {
+      id: "docs",
+      label: `Docs (${bikeDocuments.length})`,
+      badge: docAlertCount > 0 ? docAlertCount : undefined,
+    },
+    ...(!isSolo ? [{ id: "compare" as SubTab, label: "Peer Data" }] : []),
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Rugged Vehicle Spec Header Plate */}
-      <section className="panel overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5">
+    <div className="space-y-6">
+      {/* Hero Vehicle Telemetry Banner */}
+      <section className="panel-hero p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
-            <div className="w-1.5 self-stretch bg-accent shrink-0 transition-colors duration-300" />
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a94a6]">
-                <VehicleIcon className="h-3.5 w-3.5 text-accent" />
-                <span>{activeBike.kind === "car" ? "Automobile" : "Motorcycle"}</span>
-                <span>·</span>
-                <span>{activeBike.brand}</span>
-                <span>·</span>
-                <span>{activeBike.year}</span>
-                <span className="ml-1 border border-[#323946] bg-[#0d1014] px-2 py-0.5 text-[10px] tracking-[0.1em] text-zinc-200 telemetry-num">
-                  {activeBike.registrationNo}
+            <div
+              className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-white/15 shrink-0"
+              style={{
+                background: `linear-gradient(135deg, ${activeLivery.hex}28, ${activeLivery.hex}08)`,
+                boxShadow: `0 12px 32px -12px ${activeLivery.hex}55`,
+                color: activeLivery.hex,
+              }}
+            >
+              <VehicleIcon className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={1.9} />
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="spec-label text-zinc-400">
+                  {activeBike.brand} · {activeBike.year}
                 </span>
+                <span className="reg-plate">{activeBike.registrationNo}</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1.5">
-                {activeBike.model}{" "}
-                <span className="text-[#5e6778] font-semibold text-lg uppercase tracking-wider">
-                  / {activeBike.nickname}
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1.5 leading-tight">
+                {activeBike.model}
+                <span className="text-zinc-500 font-medium text-lg sm:text-xl ml-2">
+                  {activeBike.nickname}
                 </span>
               </h1>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#8a94a6] mt-2 telemetry-num">
-                <span>{activeBike.engineLabel}</span>
-                <span>{activeBike.transmission}</span>
-                <span>{activeBike.fuelType}</span>
-                <span>{activeBike.tankCapacityL}L Tank</span>
-                <span>{activeBike.color}</span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                {[
+                  activeBike.engineLabel,
+                  activeBike.transmission,
+                  activeBike.fuelType,
+                  `${activeBike.tankCapacityL}L Tank`,
+                  activeBike.color,
+                ].map((spec) => (
+                  <span
+                    key={spec}
+                    className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-2.5 py-1 text-[11px] font-medium text-zinc-300 telemetry-num"
+                  >
+                    {spec}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Mobile: prominent easy-tap buttons | Desktop: calm understated controls */}
-          <div className="grid grid-cols-3 gap-2 md:hidden w-full">
-            <button
-              onClick={openFuelModal}
-              className="flex items-center justify-center gap-1.5 rounded-sm bg-accent py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-accent-ink active:scale-[0.98] transition"
-            >
+          {/* Primary Actions */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button onClick={openFuelModal} className="btn-primary px-4 py-2.5">
               <Fuel className="h-3.5 w-3.5" />
-              Fuel
+              Fill Fuel
             </button>
-            <button
-              onClick={openServiceModal}
-              className="flex items-center justify-center gap-1.5 rounded-sm border border-[#313845] bg-[#1a1f26] py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-zinc-100 active:scale-[0.98] transition"
-            >
+            <button onClick={openServiceModal} className="btn-secondary px-3.5 py-2.5">
               <Wrench className="h-3.5 w-3.5 text-accent" />
               Service
             </button>
-            <button
-              onClick={() => setModal("reminder")}
-              className="flex items-center justify-center gap-1.5 rounded-sm border border-[#313845] bg-[#1a1f26] py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-zinc-200 active:scale-[0.98] transition"
-            >
-              <Bell className="h-3.5 w-3.5 text-[#8c95a6]" />
+            <button onClick={() => setModal("reminder")} className="btn-secondary px-3.5 py-2.5">
+              <Bell className="h-3.5 w-3.5 text-zinc-400" />
               Alert
             </button>
-          </div>
-
-          <div className="hidden md:flex items-center gap-3 shrink-0 text-[11px] font-semibold text-[#7c8594]">
-            <button
-              onClick={openFuelModal}
-              className="flex items-center gap-1 hover:text-white transition"
-            >
-              <Plus className="h-3 w-3 text-accent" /> Fuel
-            </button>
-            <span className="text-[#2b313c]">/</span>
-            <button
-              onClick={openServiceModal}
-              className="flex items-center gap-1 hover:text-white transition"
-            >
-              <Plus className="h-3 w-3 text-accent" /> Service
-            </button>
-            <span className="text-[#2b313c]">/</span>
-            <button
-              onClick={() => setModal("reminder")}
-              className="flex items-center gap-1 hover:text-white transition"
-            >
-              <Plus className="h-3 w-3 text-accent" /> Alert
-            </button>
-            <span className="text-[#2b313c]">|</span>
             <button
               onClick={() =>
                 openVehiclePassport({
@@ -513,380 +523,426 @@ export function TrackerView({
                   documents: bikeDocuments,
                 })
               }
-              className="flex items-center gap-1 text-zinc-200 hover:text-accent transition"
+              className="btn-secondary px-3.5 py-2.5"
               title="Open printable buyer-ready Vehicle History Passport (PDF)"
             >
-              <FileText className="h-3 w-3 text-accent" /> Passport PDF
+              <FileText className="h-3.5 w-3.5 text-accent" />
+              <span className="hidden sm:inline">Passport PDF</span>
             </button>
           </div>
         </div>
-
-        {/* Hairline Structural KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-[#262b34] bg-[#101317]">
-          <StripMetric
-            label="Odometer"
-            value={activeBike.currentOdometerKm.toLocaleString("en-IN")}
-            unit="km"
-            sub={`+${fuelStats.trackedDistance.toLocaleString("en-IN")} km tracked`}
-          />
-          <StripMetric
-            label="Avg Economy"
-            value={fuelStats.avgMileage > 0 ? `${fuelStats.avgMileage}` : "—"}
-            unit="km/L"
-            sub={
-              fuelStats.avgMileage > 0
-                ? isSolo
-                  ? `Best ${fuelStats.bestMileage} km/L`
-                  : `${mileageDelta >= 0 ? "+" : ""}${mileageDelta} vs peers`
-                : "Need 2 fills"
-            }
-            subTone={isSolo ? "good" : mileageDelta >= 0 ? "good" : "warn"}
-            highlight
-          />
-          <StripMetric
-            label="Fuel / Service Spend"
-            value={formatInr(fuelStats.totalFuelSpend + serviceStats.totalServiceSpend)}
-            sub={`${formatInr(fuelStats.totalFuelSpend)} fuel · ${formatInr(serviceStats.totalServiceSpend)} srv`}
-          />
-          <StripMetric
-            label="Running Cost"
-            value={`₹${totalCostPerKm}`}
-            unit="/km"
-            sub={isSolo ? `${fuelStats.totalLitres} L logged` : `Peer avg ₹${benchmark.avgCostPerKmInr}/km`}
-            subTone={isSolo ? undefined : totalCostPerKm <= benchmark.avgCostPerKmInr ? "good" : "warn"}
-          />
-        </div>
       </section>
 
-      {/* Section Sub-Tabs */}
-      <div className="flex items-center border-b border-[#262b34] overflow-x-auto">
-        {[
-          { id: "overview" as SubTab, label: "Dash" },
-          { id: "fuel" as SubTab, label: `Fuel Log (${bikeFuelLogs.length})` },
-          {
-            id: "service" as SubTab,
-            label: "Service & Alerts",
-            badge: urgentCount > 0 ? urgentCount : undefined,
-          },
-          { id: "analytics" as SubTab, label: "Analytics" },
-          {
-            id: "docs" as SubTab,
-            label: `Docs (${bikeDocuments.length})`,
-            badge: docAlertCount > 0 ? docAlertCount : undefined,
-          },
-          ...(!isSolo ? [{ id: "compare" as SubTab, label: "Peer Data" }] : []),
-        ].map((tab) => {
+      {/* Elevated 4-Card KPI Telemetry Row */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          icon={Gauge}
+          label="Odometer"
+          value={activeBike.currentOdometerKm.toLocaleString("en-IN")}
+          unit="km"
+          footer={
+            <span className="text-[11px] text-zinc-400 telemetry-num">
+              +{fuelStats.trackedDistance.toLocaleString("en-IN")} km tracked
+            </span>
+          }
+        />
+        <KpiCard
+          icon={Droplets}
+          label="Avg Economy"
+          value={fuelStats.avgMileage > 0 ? `${fuelStats.avgMileage}` : "—"}
+          unit="km/L"
+          accent
+          footer={
+            fuelStats.avgMileage > 0 ? (
+              <StatusPill tone={isSolo || mileageDelta >= 0 ? "good" : "warn"}>
+                {isSolo
+                  ? `Best ${fuelStats.bestMileage} km/L`
+                  : `${mileageDelta >= 0 ? "+" : ""}${mileageDelta} vs peers`}
+              </StatusPill>
+            ) : (
+              <span className="text-[11px] text-zinc-500">Log 2 full fills</span>
+            )
+          }
+        />
+        <KpiCard
+          icon={Wallet}
+          label="Total Logged Spend"
+          value={formatInr(totalSpend)}
+          footer={
+            <div className="space-y-1.5 w-full">
+              <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div
+                  className="bg-accent transition-all duration-500"
+                  style={{ width: `${fuelSharePct}%` }}
+                />
+                <div
+                  className="bg-sky-400 transition-all duration-500"
+                  style={{ width: `${srvSharePct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[10px] text-zinc-400 telemetry-num">
+                <span>Fuel {fuelSharePct}%</span>
+                <span>Srv {srvSharePct}%</span>
+              </div>
+            </div>
+          }
+        />
+        <KpiCard
+          icon={IndianRupee}
+          label="Running Cost"
+          value={`₹${totalCostPerKm}`}
+          unit="/km"
+          footer={
+            isSolo ? (
+              <span className="text-[11px] text-zinc-400 telemetry-num">
+                {fuelStats.totalLitres} L logged
+              </span>
+            ) : (
+              <StatusPill
+                tone={totalCostPerKm <= benchmark.avgCostPerKmInr ? "good" : "warn"}
+              >
+                Peer ₹{benchmark.avgCostPerKmInr}/km
+              </StatusPill>
+            )
+          }
+        />
+      </section>
+
+      {/* Segmented Pill Sub-Tabs (Fixed Purple global UI control) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1.5 w-fit max-w-full">
+        {tabs.map((tab) => {
           const isActive = effectiveSubTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => setSubTab(tab.id)}
-              className={`relative shrink-0 flex items-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-[0.1em] transition-colors ${
-                isActive ? "text-white" : "text-[#717a8a] hover:text-zinc-200"
+              className={`shrink-0 flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-150 ${
+                isActive
+                  ? "bg-brand-soft text-white border border-brand-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  : "text-zinc-400 border border-transparent hover:text-zinc-100 hover:bg-white/[0.04]"
               }`}
             >
               {tab.label}
               {tab.badge && (
-                <span className="rounded-sm bg-accent px-1.5 py-0.5 text-[9px] font-black text-accent-ink leading-none">
+                <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-bold text-brand-ink leading-none telemetry-num">
                   {tab.badge}
                 </span>
-              )}
-              {isActive && (
-                <span className="absolute bottom-0 inset-x-0 h-[2px] bg-accent transition-colors duration-300" />
               )}
             </button>
           );
         })}
       </div>
 
-      {/* DASH OVERVIEW */}
+      {/* OVERVIEW */}
       {effectiveSubTab === "overview" && (
-        <div className="space-y-4">
-          {/* Auto Anomaly & Vehicle Health Strip */}
+        <div className="space-y-4 animate-view-in">
+          {/* Health & Anomaly Insights */}
           {healthAlerts.length > 0 && (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {healthAlerts.slice(0, 3).map((al) => (
-                <div
-                  key={al.id}
-                  className={`panel p-3.5 border-l-[3px] ${
-                    al.severity === "critical"
-                      ? "border-l-rose-500"
-                      : al.severity === "warning"
-                      ? "border-l-amber-400"
-                      : "border-l-emerald-400"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="spec-label">{al.category} Alert</span>
-                    <span
-                      className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 ${
-                        al.severity === "critical"
-                          ? "bg-rose-500/20 text-rose-300"
-                          : al.severity === "warning"
-                          ? "bg-amber-500/20 text-amber-300"
-                          : "bg-emerald-500/20 text-emerald-300"
-                      }`}
-                    >
-                      {al.severity === "info" ? "Insight" : al.severity}
-                    </span>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {healthAlerts.slice(0, 3).map((al) => {
+                const tone =
+                  al.severity === "critical"
+                    ? "bad"
+                    : al.severity === "warning"
+                    ? "warn"
+                    : "good";
+                const accentBar =
+                  al.severity === "critical"
+                    ? "bg-rose-500"
+                    : al.severity === "warning"
+                    ? "bg-amber-400"
+                    : "bg-emerald-400";
+                return (
+                  <div
+                    key={al.id}
+                    className="panel relative overflow-hidden p-4 pl-5"
+                  >
+                    <span className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-full ${accentBar}`} />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="spec-label">{al.category}</span>
+                      <StatusPill tone={tone} pulse={al.severity === "critical"}>
+                        {al.severity === "info" ? "Insight" : al.severity}
+                      </StatusPill>
+                    </div>
+                    <div className="text-[13px] font-semibold text-white mt-2">
+                      {al.title}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                      {al.detail}
+                    </p>
                   </div>
-                  <div className="text-xs font-bold text-white mt-1.5">{al.title}</div>
-                  <p className="text-[11px] text-[#c8d0dc] mt-0.5 leading-snug">{al.detail}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
-        <div className="grid gap-4 lg:grid-cols-12">
-          {/* Efficiency Arc Gauge */}
-          <div className="lg:col-span-4 panel p-5 flex flex-col justify-between">
-            <div>
-              <div className="spec-label">Efficiency Gauge</div>
-              <div className="text-sm font-bold text-white mt-0.5">
-                {isSolo ? `${activeBike.model} Economy Dial` : `${activeBike.model} vs Peer Baseline`}
-              </div>
-            </div>
-            <div className="my-2">
-              <EfficiencyDial
-                value={fuelStats.avgMileage || benchmark.avgMileageKmpl}
-                peerAvg={isSolo ? undefined : benchmark.avgMileageKmpl}
-                max={Math.ceil(Math.max(fuelStats.bestMileage, benchmark.top10MileageKmpl) * 1.15)}
-                accentHex={activeLivery.hex}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#222730] text-center">
-              <div>
-                <div className="spec-label">City</div>
-                <div className="text-xs font-bold text-zinc-200 telemetry-num mt-0.5">
-                  {fuelStats.cityMileage || benchmark.cityMileageKmpl}
+          {/* Efficiency Gauge + Trend Chart */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-4 panel p-5 flex flex-col justify-between">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="spec-label">Efficiency Gauge</div>
+                  <h2 className="font-display text-sm font-bold text-white mt-0.5">
+                    {isSolo ? `${activeBike.model} Dial` : "vs Peer Baseline"}
+                  </h2>
                 </div>
-              </div>
-              <div className="border-x border-[#222730]">
-                <div className="spec-label">Hwy</div>
-                <div className="text-xs font-bold text-zinc-200 telemetry-num mt-0.5">
-                  {fuelStats.highwayMileage || benchmark.highwayMileageKmpl}
-                </div>
-              </div>
-              <div>
-                <div className="spec-label">Best</div>
-                <div className="text-xs font-bold text-accent telemetry-num mt-0.5">
-                  {fuelStats.bestMileage || "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Mileage Trend Graph */}
-          <div className="lg:col-span-8 panel p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <div className="spec-label">Telemetry History</div>
-                <h2 className="text-base font-bold text-white mt-0.5">
-                  Tank-to-Tank Fuel Economy (km/L)
-                </h2>
-              </div>
-              <div className="flex items-center gap-4 text-[11px] text-[#8a94a6]">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="h-2 w-2 rounded-[1px]"
-                    style={{ backgroundColor: activeLivery.hex }}
-                  />
-                  Recorded
-                </span>
                 {!isSolo && (
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-[2px] w-3 bg-[#9ca7b8]" />
-                    Peer Avg ({benchmark.avgMileageKmpl})
+                  <span className="text-[10px] text-zinc-400 telemetry-num">
+                    Avg {benchmark.avgMileageKmpl}
                   </span>
                 )}
               </div>
-            </div>
 
-            {chartData.length > 0 ? (
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="econFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={activeLivery.hex} stopOpacity={0.22} />
-                        <stop offset="95%" stopColor={activeLivery.hex} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="#222730" strokeDasharray="2 4" />
-                    <XAxis
-                      dataKey="label"
-                      stroke="#6d7685"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={{ stroke: "#262b34" }}
-                    />
-                    <YAxis
-                      stroke="#6d7685"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                      domain={["auto", "auto"]}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#101317",
-                        border: "1px solid #323946",
-                        borderRadius: "2px",
-                        fontSize: "12px",
-                      }}
-                      formatter={(val: number) => [`${val} km/L`, "Economy"]}
-                    />
-                    {!isSolo && (
-                      <ReferenceLine
-                        y={benchmark.avgMileageKmpl}
-                        stroke="#9ca7b8"
-                        strokeDasharray="4 4"
-                        strokeWidth={1.4}
-                      />
-                    )}
-                    <Area
-                      type="linear"
-                      dataKey="mileage"
-                      stroke={activeLivery.hex}
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#econFill)"
-                      dot={{ r: 3.5, fill: "#0d0f12", stroke: activeLivery.hex, strokeWidth: 2 }}
-                      activeDot={{ r: 5, fill: activeLivery.hex, stroke: "#fff", strokeWidth: 1.5 }}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+              <div className="my-3">
+                <EfficiencyDial
+                  value={fuelStats.avgMileage || benchmark.avgMileageKmpl}
+                  peerAvg={isSolo ? undefined : benchmark.avgMileageKmpl}
+                  max={Math.ceil(Math.max(fuelStats.bestMileage, benchmark.top10MileageKmpl) * 1.15)}
+                  accentHex={activeLivery.hex}
+                />
               </div>
-            ) : (
-              <div className="h-52 flex flex-col items-center justify-center text-center text-[#7c8594]">
-                <Fuel className="h-7 w-7 text-[#3f4654] mb-2" />
-                <p className="text-sm font-semibold text-zinc-300">
-                  Log 2 fuel fills to plot economy curve
-                </p>
-              </div>
-            )}
-          </div>
 
-          {/* Maintenance Schedule Strip */}
-          <div className={`panel p-5 ${isSolo ? "lg:col-span-12" : "lg:col-span-7"}`}>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <div className="spec-label">Maintenance Schedule</div>
-                <h2 className="text-sm font-bold text-white mt-0.5">Active Service Intervals</h2>
-              </div>
-              <button
-                onClick={() => setSubTab("service")}
-                className="text-[11px] font-bold uppercase tracking-wider text-accent hover:underline"
-              >
-                Open All
-              </button>
-            </div>
-            <div className="space-y-3">
-              {evaluatedReminders.slice(0, 4).map(({ reminder, eval: st }) => (
-                <div key={reminder.id} className="panel-inset p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-zinc-100">{reminder.title}</span>
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-wider telemetry-num ${
-                        st.status === "overdue"
-                          ? "text-rose-400"
-                          : st.status === "due-soon"
-                          ? "text-amber-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {st.label}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full bg-[#1e232b]">
-                    <div
-                      className={`h-full ${
-                        st.status === "overdue"
-                          ? "bg-rose-500"
-                          : st.status === "due-soon"
-                          ? "bg-amber-500"
-                          : "bg-accent"
-                      }`}
-                      style={{ width: `${Math.max(5, st.progressPct)}%` }}
-                    />
+              <div className="grid grid-cols-3 gap-2">
+                <div className="panel-inset py-2.5 text-center">
+                  <div className="spec-label">City</div>
+                  <div className="text-xs font-bold text-zinc-100 telemetry-num mt-0.5">
+                    {fuelStats.cityMileage || benchmark.cityMileageKmpl}
                   </div>
                 </div>
-              ))}
-              {evaluatedReminders.length === 0 && (
-                <p className="text-xs text-[#6d7685]">No intervals scheduled for this vehicle.</p>
+                <div className="panel-inset py-2.5 text-center">
+                  <div className="spec-label">Highway</div>
+                  <div className="text-xs font-bold text-zinc-100 telemetry-num mt-0.5">
+                    {fuelStats.highwayMileage || benchmark.highwayMileageKmpl}
+                  </div>
+                </div>
+                <div className="panel-inset py-2.5 text-center border-accent-soft bg-accent-soft">
+                  <div className="spec-label text-accent">Best</div>
+                  <div className="text-xs font-bold text-accent telemetry-num mt-0.5">
+                    {fuelStats.bestMileage || "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-8 panel p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                <div>
+                  <div className="spec-label">Telemetry History</div>
+                  <h2 className="font-display text-base font-bold text-white mt-0.5 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-accent" />
+                    Tank-to-Tank Economy (km/L)
+                  </h2>
+                </div>
+                <div className="flex items-center gap-4 text-[11px] text-zinc-400">
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: activeLivery.hex }}
+                    />
+                    Recorded
+                  </span>
+                  {!isSolo && (
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-[2px] w-4 rounded-full bg-zinc-400/70" />
+                      Peer Avg ({benchmark.avgMileageKmpl})
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {chartData.length > 0 ? (
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="econFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={activeLivery.hex} stopOpacity={0.32} />
+                          <stop offset="100%" stopColor={activeLivery.hex} stopOpacity={0.01} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 5" vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        stroke="#71717a"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis
+                        stroke="#71717a"
+                        fontSize={11}
+                        tickLine={false}
+                        axisLine={false}
+                        domain={["auto", "auto"]}
+                      />
+                      <Tooltip
+                        contentStyle={chartTooltipStyle}
+                        formatter={(val: number) => [`${val} km/L`, "Economy"]}
+                      />
+                      {!isSolo && (
+                        <ReferenceLine
+                          y={benchmark.avgMileageKmpl}
+                          stroke="rgba(255,255,255,0.38)"
+                          strokeDasharray="4 4"
+                          strokeWidth={1.3}
+                        />
+                      )}
+                      <Area
+                        type="monotone"
+                        dataKey="mileage"
+                        stroke={activeLivery.hex}
+                        strokeWidth={2.5}
+                        fillOpacity={1}
+                        fill="url(#econFill)"
+                        dot={{ r: 3.5, fill: "#0d1016", stroke: activeLivery.hex, strokeWidth: 2 }}
+                        activeDot={{ r: 5.5, fill: activeLivery.hex, stroke: "#fff", strokeWidth: 2 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="h-56 flex flex-col items-center justify-center text-center text-zinc-400">
+                  <Fuel className="h-8 w-8 text-zinc-600 mb-2" />
+                  <p className="text-sm font-semibold text-zinc-200">
+                    Log 2 full fuel fills to plot your economy curve
+                  </p>
+                </div>
               )}
             </div>
           </div>
 
-          {/* Peer Summary Box (hidden in Solo mode) */}
-          {!isSolo && (
-          <div className="lg:col-span-5 panel p-5 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="spec-label">Community Registry</span>
-                <Users className="h-4 w-4 text-accent" />
+          {/* Maintenance Schedule + Peer Registry */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className={`panel p-5 ${isSolo ? "lg:col-span-12" : "lg:col-span-7"}`}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <div className="spec-label">Maintenance Schedule</div>
+                  <h2 className="font-display text-base font-bold text-white mt-0.5">
+                    Active Service Intervals
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setSubTab("service")}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                >
+                  View all <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <h2 className="text-base font-bold text-white mt-1">
-                {benchmark.sampleSize.toLocaleString("en-IN")} {activeBike.model} Owners
-              </h2>
-              <p className="text-xs text-[#8a94a6] mt-1 leading-relaxed">
-                Real-world economy, annual maintenance spend, and recurring weak points reported by owners running the same platform.
-              </p>
-
-              <div className="mt-4 space-y-2.5 border-t border-[#222730] pt-4">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#8a94a6]">Peer Avg Economy</span>
-                  <span className="font-bold text-white telemetry-num">
-                    {benchmark.avgMileageKmpl} km/L
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#8a94a6]">Annual Service Avg</span>
-                  <span className="font-bold text-white telemetry-num">
-                    {formatInr(benchmark.avgAnnualServiceInr)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#8a94a6]">Avg Cost per km</span>
-                  <span className="font-bold text-white telemetry-num">
-                    ₹{benchmark.avgCostPerKmInr}/km
-                  </span>
-                </div>
+              <div className="space-y-2.5">
+                {evaluatedReminders.slice(0, 4).map(({ reminder, eval: st }) => (
+                  <div key={reminder.id} className="panel-inset p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-white">
+                        {reminder.title}
+                      </span>
+                      <StatusPill
+                        tone={
+                          st.status === "overdue"
+                            ? "bad"
+                            : st.status === "due-soon"
+                            ? "warn"
+                            : "good"
+                        }
+                        pulse={st.status === "overdue"}
+                      >
+                        {st.label}
+                      </StatusPill>
+                    </div>
+                    <div className="mt-2.5 h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          st.status === "overdue"
+                            ? "bg-rose-500"
+                            : st.status === "due-soon"
+                            ? "bg-amber-400"
+                            : "bg-accent"
+                        }`}
+                        style={{ width: `${Math.max(5, st.progressPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+                {evaluatedReminders.length === 0 && (
+                  <p className="text-xs text-zinc-500 py-4">No intervals scheduled for this vehicle.</p>
+                )}
               </div>
             </div>
 
-            <button
-              onClick={() => setSubTab("compare")}
-              className="mt-5 w-full rounded-sm border border-[#323946] bg-[#1a1f27] py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-white hover:border-accent-soft transition"
-            >
-              Inspect Peer Comparison
-            </button>
+            {!isSolo && (
+              <div className="lg:col-span-5 panel p-5 flex flex-col justify-between relative overflow-hidden">
+                <div
+                  className="absolute -top-20 -right-20 h-44 w-44 rounded-full blur-3xl opacity-25 pointer-events-none"
+                  style={{ backgroundColor: "var(--brand)" }}
+                />
+                <div className="relative">
+                  <div className="flex items-center justify-between">
+                    <span className="spec-label flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-brand" />
+                      Owner Registry
+                    </span>
+                    <Users className="h-4 w-4 text-zinc-500" />
+                  </div>
+                  <h2 className="font-display text-xl font-bold text-white mt-2">
+                    {benchmark.sampleSize.toLocaleString("en-IN")} Owners
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    Anonymized economy, service bills, and recurring issues reported on the {activeBike.model} platform.
+                  </p>
+
+                  <div className="mt-4 space-y-2">
+                    <div className="panel-inset px-3.5 py-2.5 flex items-center justify-between text-xs">
+                      <span className="text-zinc-400">Peer Avg Economy</span>
+                      <span className="font-bold text-white telemetry-num">
+                        {benchmark.avgMileageKmpl} km/L
+                      </span>
+                    </div>
+                    <div className="panel-inset px-3.5 py-2.5 flex items-center justify-between text-xs">
+                      <span className="text-zinc-400">Annual Service Avg</span>
+                      <span className="font-bold text-white telemetry-num">
+                        {formatInr(benchmark.avgAnnualServiceInr)}
+                      </span>
+                    </div>
+                    <div className="panel-inset px-3.5 py-2.5 flex items-center justify-between text-xs">
+                      <span className="text-zinc-400">Avg Cost per km</span>
+                      <span className="font-bold text-white telemetry-num">
+                        ₹{benchmark.avgCostPerKmInr}/km
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setSubTab("compare")}
+                  className="relative btn-brand w-full mt-5 py-2.5"
+                >
+                  Inspect Peer Comparison
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </div>
-          )}
-        </div>
         </div>
       )}
 
       {/* FUEL LOG */}
-      {subTab === "fuel" && (
-        <div className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#262b34] px-5 py-4">
+      {effectiveSubTab === "fuel" && (
+        <div className="panel overflow-hidden animate-view-in">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
             <div>
               <div className="spec-label">Ledger</div>
-              <h2 className="text-base font-bold text-white">Fuel Fill History</h2>
+              <h2 className="font-display text-base font-bold text-white mt-0.5">
+                Fuel Fill History
+              </h2>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => exportFuelCsv(activeBike, bikeFuelLogs)}
-                className="flex items-center gap-1 rounded-sm border border-[#2f3642] bg-[#161a20] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-accent hover:text-white transition"
+                className="btn-secondary px-3 py-2 text-[11px]"
                 title="Export Fuel Log CSV"
               >
-                <Download className="h-3 w-3" /> CSV
+                <Download className="h-3.5 w-3.5" /> CSV
               </button>
-              <button
-                onClick={openFuelModal}
-                className="flex items-center gap-1.5 rounded-sm bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-ink hover:bg-accent-hover transition"
-              >
+              <button onClick={openFuelModal} className="btn-primary px-3.5 py-2 text-[11px]">
                 <Plus className="h-3.5 w-3.5" /> Add Fill
               </button>
             </div>
@@ -895,7 +951,7 @@ export function TrackerView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#262b34] bg-[#101317] text-[10px] font-bold uppercase tracking-[0.12em] text-[#7c8594]">
+                <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
                   <th className="px-5 py-3">Date</th>
                   <th className="px-4 py-3">Odometer</th>
                   <th className="px-4 py-3">Volume</th>
@@ -907,53 +963,56 @@ export function TrackerView({
                   <th className="px-3 py-3"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1f242d] text-xs">
+              <tbody className="divide-y divide-white/[0.05] text-xs">
                 {[...fuelStats.sorted].reverse().map((log) => {
                   const pt = fuelStats.points.find((p) => p.id === log.id);
                   return (
-                    <tr key={log.id} className="hover:bg-[#191d24] transition">
-                      <td className="px-5 py-3 telemetry-num text-[#8a94a6]">{formatDateDdMm(log.date, true)}</td>
-                      <td className="px-4 py-3 font-bold text-white telemetry-num">
+                    <tr key={log.id} className="hover:bg-white/[0.03] transition-colors">
+                      <td className="px-5 py-3.5 telemetry-num text-zinc-400">
+                        {formatDateDdMm(log.date, true)}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-white telemetry-num">
                         {log.odometerKm.toLocaleString("en-IN")} km
                       </td>
-                      <td className="px-4 py-3 telemetry-num text-zinc-300">
-                        {log.litres} L @ ₹{log.pricePerLitre}
+                      <td className="px-4 py-3.5 telemetry-num text-zinc-300">
+                        {log.litres} L{" "}
+                        <span className="text-zinc-500">@ ₹{log.pricePerLitre}</span>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="border border-[#2f3642] bg-[#0e1115] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
-                          {log.ridingMode}
-                        </span>
-                        {log.fuelGrade && (
-                          <span className="ml-1 text-[10px] text-[#7c8594]">
-                            {log.fuelGrade}
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-200">
+                            {log.ridingMode}
                           </span>
-                        )}
+                          {log.fuelGrade && (
+                            <span className="text-[10px] text-zinc-500">{log.fuelGrade}</span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 hidden sm:table-cell text-[#8a94a6] max-w-[180px] truncate">
+                      <td className="px-4 py-3.5 hidden sm:table-cell text-zinc-400 max-w-[180px] truncate">
                         {log.station}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold telemetry-num text-accent">
+                      <td className="px-4 py-3.5 text-right font-bold telemetry-num text-accent">
                         {pt ? (
                           <span>
                             {pt.mileageKmpl} km/L
                             {pt.includedPartials > 0 && (
-                              <span className="block text-[9px] font-normal text-[#7c8594]">
+                              <span className="block text-[9px] font-normal text-zinc-500">
                                 +{pt.includedPartials} partial
                               </span>
                             )}
                           </span>
                         ) : !log.isFullTank ? (
-                          <span className="text-[10px] text-[#7c8594]">PARTIAL</span>
+                          <StatusPill tone="neutral">Partial</StatusPill>
                         ) : log.missedPrevious ? (
-                          <span className="text-[10px] text-amber-400">RESET</span>
+                          <StatusPill tone="warn">Reset</StatusPill>
                         ) : (
-                          "BASE"
+                          <StatusPill tone="neutral">Base</StatusPill>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-white telemetry-num">
+                      <td className="px-4 py-3.5 text-right font-bold text-white telemetry-num">
                         {formatInr(log.totalCost)}
                       </td>
-                      <td className="px-3 py-3 text-center">
+                      <td className="px-3 py-3.5 text-center">
                         <button
                           onClick={() =>
                             setViewer({
@@ -963,21 +1022,20 @@ export function TrackerView({
                               subtitle: `${formatDateDdMm(log.date, true)} · ${log.litres} L · ${formatInr(log.totalCost)}`,
                             })
                           }
-                          className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold uppercase transition ${
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${
                             log.receipt
                               ? "border-accent-soft bg-accent-soft text-accent"
-                              : "border-[#2a303b] text-[#6d7685] hover:text-zinc-200 hover:border-[#3c4452]"
+                              : "border-white/10 text-zinc-400 hover:text-white hover:bg-white/[0.06]"
                           }`}
-                          title={log.receipt ? "View receipt" : "Attach receipt"}
                         >
                           <Paperclip className="h-3 w-3" />
                           {log.receipt ? "View" : "Add"}
                         </button>
                       </td>
-                      <td className="px-3 py-3 text-right">
+                      <td className="px-3 py-3.5 text-right">
                         <button
                           onClick={() => deleteFuelLog(log.id)}
-                          className="p-1 text-[#5c6575] hover:text-rose-400 transition"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -988,7 +1046,7 @@ export function TrackerView({
               </tbody>
             </table>
             {fuelStats.sorted.length === 0 && (
-              <div className="p-10 text-center text-xs text-[#6d7685]">
+              <div className="p-12 text-center text-xs text-zinc-500">
                 No fuel entries recorded for {activeBike.model}.
               </div>
             )}
@@ -997,58 +1055,67 @@ export function TrackerView({
       )}
 
       {/* SERVICE & ALERTS */}
-      {subTab === "service" && (
-        <div className="grid gap-4 lg:grid-cols-2">
+      {effectiveSubTab === "service" && (
+        <div className="grid gap-4 lg:grid-cols-2 animate-view-in">
           <div className="panel p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="spec-label">Intervals</div>
-                <h2 className="text-base font-bold text-white">Service Alerts</h2>
+                <h2 className="font-display text-base font-bold text-white mt-0.5">
+                  Service Alerts
+                </h2>
               </div>
               <button
                 onClick={() => setModal("reminder")}
-                className="flex items-center gap-1 rounded-sm border border-[#323946] bg-[#1b2028] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-[#242b36]"
+                className="btn-secondary px-3 py-1.5 text-[11px]"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Alert
+                <Plus className="h-3.5 w-3.5 text-accent" /> Add Alert
               </button>
             </div>
             <div className="space-y-3">
               {evaluatedReminders.map(({ reminder, eval: st }) => (
-                <div key={reminder.id} className="panel-inset p-3.5">
+                <div key={reminder.id} className="panel-inset p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-sm font-bold text-white">{reminder.title}</div>
-                      <div className="text-[11px] text-[#7c8594] mt-0.5 telemetry-num">
+                      <div className="text-sm font-semibold text-white">
+                        {reminder.title}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 mt-0.5 telemetry-num">
                         {reminder.category}
-                        {reminder.intervalKm ? ` · Every ${reminder.intervalKm.toLocaleString("en-IN")} km` : ""}
+                        {reminder.intervalKm
+                          ? ` · Every ${reminder.intervalKm.toLocaleString("en-IN")} km`
+                          : ""}
                         {reminder.intervalMonths ? ` · ${reminder.intervalMonths} mo` : ""}
                       </div>
                     </div>
-                    <span
-                      className={`shrink-0 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                    <StatusPill
+                      tone={
                         st.status === "overdue"
-                          ? "text-rose-400"
+                          ? "bad"
                           : st.status === "due-soon"
-                          ? "text-amber-400"
-                          : "text-emerald-400"
-                      }`}
+                          ? "warn"
+                          : "good"
+                      }
+                      pulse={st.status === "overdue"}
                     >
                       {st.status !== "ok" && <AlertTriangle className="h-3 w-3" />}
                       {st.label}
-                    </span>
+                    </StatusPill>
                   </div>
-                  <div className="mt-3 h-1.5 w-full bg-[#1e232c]">
+
+                  <div className="mt-3 h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className={`h-full ${
+                      className={`h-full rounded-full transition-all duration-500 ${
                         st.status === "overdue"
                           ? "bg-rose-500"
                           : st.status === "due-soon"
-                          ? "bg-amber-500"
+                          ? "bg-amber-400"
                           : "bg-accent"
                       }`}
                       style={{ width: `${Math.max(5, st.progressPct)}%` }}
                     />
                   </div>
+
                   <div className="mt-3 flex items-center justify-end gap-2">
                     {st.daysRemaining !== undefined && (
                       <button
@@ -1061,7 +1128,7 @@ export function TrackerView({
                             dateIso: due.toISOString().slice(0, 10),
                           });
                         }}
-                        className="flex items-center gap-1 border border-[#2f3642] bg-[#1a1f26] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-accent"
+                        className="btn-secondary px-2.5 py-1 text-[10px]"
                         title="Add due date to Calendar (.ics)"
                       >
                         <CalendarPlus className="h-3 w-3 text-accent" /> .ics
@@ -1075,19 +1142,22 @@ export function TrackerView({
                           new Date().toISOString().slice(0, 10)
                         )
                       }
-                      className="flex items-center gap-1 border border-[#2f3b35] bg-[#14221c] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 hover:bg-[#1a2e26]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/20 transition"
                     >
-                      <CheckCircle2 className="h-3 w-3" /> Reset Interval
+                      <CheckCircle2 className="h-3 w-3" /> Reset
                     </button>
                     <button
                       onClick={() => deleteReminder(reminder.id)}
-                      className="p-1 text-[#5c6575] hover:text-rose-400"
+                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               ))}
+              {evaluatedReminders.length === 0 && (
+                <p className="text-xs text-zinc-500 py-8 text-center">No alerts configured yet.</p>
+              )}
             </div>
           </div>
 
@@ -1095,48 +1165,47 @@ export function TrackerView({
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="spec-label">Work Orders</div>
-                <h2 className="text-base font-bold text-white">Maintenance History</h2>
+                <h2 className="font-display text-base font-bold text-white mt-0.5">
+                  Maintenance History
+                </h2>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => exportServiceCsv(activeBike, bikeServiceLogs)}
-                  className="flex items-center gap-1 rounded-sm border border-[#2f3642] bg-[#161a20] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-accent"
+                  className="btn-secondary px-2.5 py-1.5 text-[10px]"
                 >
                   <Download className="h-3 w-3" /> CSV
                 </button>
-                <button
-                  onClick={openServiceModal}
-                  className="flex items-center gap-1 rounded-sm bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-ink hover:bg-accent-hover"
-                >
+                <button onClick={openServiceModal} className="btn-primary px-3 py-1.5 text-[11px]">
                   <Plus className="h-3.5 w-3.5" /> Log Work
                 </button>
               </div>
             </div>
             <div className="space-y-3">
               {bikeServiceLogs.map((srv) => (
-                <div key={srv.id} className="panel-inset p-3.5">
+                <div key={srv.id} className="panel-inset p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-white">{srv.title}</div>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7c8594] mt-1 telemetry-num">
+                      <div className="text-sm font-semibold text-white">{srv.title}</div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-1 telemetry-num">
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="h-3 w-3" /> {formatDateDdMm(srv.date, true)}
                         </span>
-                        <span>@ {srv.odometerKm.toLocaleString("en-IN")} km</span>
+                        <span>· {srv.odometerKm.toLocaleString("en-IN")} km</span>
                         <span>· {srv.workshop}</span>
                       </div>
                       {srv.notes && (
-                        <p className="text-xs text-[#9aa3b2] mt-2">{srv.notes}</p>
+                        <p className="text-xs text-zinc-400 mt-2 leading-relaxed">{srv.notes}</p>
                       )}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-sm font-bold text-white telemetry-num">
                         {formatInr(srv.totalCost)}
                       </div>
-                      <div className="text-[10px] text-[#6d7685] telemetry-num">
+                      <div className="text-[10px] text-zinc-500 telemetry-num mt-0.5">
                         P {formatInr(srv.partsCost)} / L {formatInr(srv.laborCost)}
                       </div>
-                      <div className="mt-1.5 flex items-center justify-end gap-1.5">
+                      <div className="mt-2 flex items-center justify-end gap-1.5">
                         <button
                           onClick={() =>
                             setViewer({
@@ -1146,19 +1215,18 @@ export function TrackerView({
                               subtitle: `${formatDateDdMm(srv.date, true)} · ${srv.odometerKm.toLocaleString("en-IN")} km · ${formatInr(srv.totalCost)}`,
                             })
                           }
-                          className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold uppercase transition ${
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${
                             srv.receipt
                               ? "border-accent-soft bg-accent-soft text-accent"
-                              : "border-[#2a303b] text-[#6d7685] hover:text-zinc-200 hover:border-[#3c4452]"
+                              : "border-white/10 text-zinc-400 hover:text-white"
                           }`}
-                          title={srv.receipt ? "View service bill" : "Attach service bill"}
                         >
                           <Paperclip className="h-3 w-3" />
                           {srv.receipt ? "Bill" : "Attach"}
                         </button>
                         <button
                           onClick={() => deleteServiceLog(srv.id)}
-                          className="p-1 text-[#5c6575] hover:text-rose-400"
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1167,144 +1235,158 @@ export function TrackerView({
                   </div>
                 </div>
               ))}
+              {bikeServiceLogs.length === 0 && (
+                <p className="text-xs text-zinc-500 py-8 text-center">No service work logged yet.</p>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* ANALYTICS & TOOLS */}
-      {subTab === "analytics" && (
-        <AnalyticsView
-          fuelLogs={bikeFuelLogs}
-          serviceLogs={bikeServiceLogs}
-          expenses={bikeExpenses}
-        />
+      {/* ANALYTICS */}
+      {effectiveSubTab === "analytics" && (
+        <div className="animate-view-in">
+          <AnalyticsView
+            fuelLogs={bikeFuelLogs}
+            serviceLogs={bikeServiceLogs}
+            expenses={bikeExpenses}
+          />
+        </div>
       )}
 
-      {/* DOCUMENTS VAULT */}
-      {subTab === "docs" && (
-        <div className="space-y-4">
+      {/* DOCUMENT WALLET */}
+      {effectiveSubTab === "docs" && (
+        <div className="space-y-4 animate-view-in">
           <div className="panel p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div className="spec-label">Document Vault · Local Storage</div>
-              <h2 className="text-base font-bold text-white mt-0.5">
-                {activeBike.model} — Insurance, RC, PUC & Records
+              <div className="spec-label">Digital Wallet · Offline Ready</div>
+              <h2 className="font-display text-base font-bold text-white mt-0.5">
+                Insurance, RC, PUC & Ownership Records
               </h2>
-              <p className="text-xs text-[#7c8594] mt-0.5">
-                Store policy numbers, expiry alerts, and photo/PDF copies offline on this device.
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Keep policy numbers, expiry alerts, and PDF/photo scans ready on this device.
               </p>
             </div>
-            <button
-              onClick={() => setModal("document")}
-              className="flex items-center justify-center gap-1.5 rounded-sm bg-accent hover:bg-accent-hover px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-accent-ink shrink-0"
-            >
+            <button onClick={() => setModal("document")} className="btn-primary px-4 py-2.5 shrink-0">
               <Plus className="h-3.5 w-3.5" /> Add Document
             </button>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {evaluatedDocs.map(({ doc, expiry }) => (
-              <div key={doc.id} className="panel p-4 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className="flex h-9 w-9 items-center justify-center border border-[#2d3440] bg-[#0e1115] shrink-0">
-                        {doc.category === "Insurance" ? (
-                          <ShieldCheck className="h-4.5 w-4.5 text-accent" />
-                        ) : (
-                          <FileText className="h-4.5 w-4.5 text-accent" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="spec-label">{doc.category}</div>
-                        <h3 className="text-sm font-bold text-white truncate mt-0.5">
-                          {doc.title}
-                        </h3>
-                        <div className="text-[11px] text-[#9aa3b2] telemetry-num mt-0.5">
-                          {doc.documentNumber}
+          <div className="grid gap-4 md:grid-cols-2">
+            {evaluatedDocs.map(({ doc, expiry }) => {
+              const catGradient =
+                doc.category === "Insurance"
+                  ? "from-emerald-500/12 via-transparent to-transparent"
+                  : doc.category === "RC"
+                  ? "from-sky-500/12 via-transparent to-transparent"
+                  : doc.category === "PUC"
+                  ? "from-amber-500/12 via-transparent to-transparent"
+                  : "from-violet-500/10 via-transparent to-transparent";
+              return (
+                <div
+                  key={doc.id}
+                  className={`panel-interactive bg-gradient-to-br ${catGradient} p-5 flex flex-col justify-between`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] shrink-0">
+                          {doc.category === "Insurance" ? (
+                            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                          ) : (
+                            <FileText className="h-5 w-5 text-accent" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="spec-label">{doc.category}</div>
+                          <h3 className="font-display text-sm font-bold text-white truncate mt-0.5">
+                            {doc.title}
+                          </h3>
+                          <div className="text-[11px] text-zinc-400 telemetry-num mt-0.5">
+                            {doc.documentNumber}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span
-                      className={`shrink-0 border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider telemetry-num ${
-                        expiry.status === "expired"
-                          ? "border-rose-500/40 bg-rose-500/10 text-rose-300"
-                          : expiry.status === "expiring"
-                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                          : "border-[#2f3b35] bg-[#14221c] text-emerald-300"
-                      }`}
-                    >
-                      {expiry.label}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 pt-3 border-t border-[#222730] grid grid-cols-2 gap-2 text-[11px]">
-                    <div>
-                      <span className="spec-label block">Issuer</span>
-                      <span className="text-zinc-300 truncate block mt-0.5">
-                        {doc.issuer || "—"}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="spec-label block">Expiry Date</span>
-                      <span className="text-zinc-200 telemetry-num block mt-0.5">
-                        {doc.expiryDate ? formatDateDdMm(doc.expiryDate, true) : "Permanent"}
-                      </span>
-                    </div>
-                  </div>
-                  {doc.notes && (
-                    <p className="text-[11px] text-[#8a94a6] mt-2">{doc.notes}</p>
-                  )}
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#222730] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() =>
-                        setViewer({
-                          kind: "document",
-                          id: doc.id,
-                          title: doc.title,
-                          subtitle: `${doc.category} · ${doc.documentNumber}${doc.expiryDate ? ` · Exp ${formatDateDdMm(doc.expiryDate, true)}` : ""}`,
-                        })
-                      }
-                      className={`flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition ${
-                        doc.attachment
-                          ? "border-accent-soft bg-accent-soft text-accent"
-                          : "border-[#2f3642] bg-[#1a1f26] text-zinc-200 hover:border-accent"
-                      }`}
-                    >
-                      <Paperclip className="h-3 w-3" />
-                      {doc.attachment ? "View Copy" : "Upload Copy"}
-                    </button>
-                    {doc.expiryDate && (
-                      <button
-                        onClick={() =>
-                          exportCalendarIcs({
-                            title: `Renew ${activeBike.model}: ${doc.title}`,
-                            description: `${doc.category} (${doc.documentNumber}) expires on ${doc.expiryDate}.`,
-                            dateIso: doc.expiryDate!,
-                          })
+                      <StatusPill
+                        tone={
+                          expiry.status === "expired"
+                            ? "bad"
+                            : expiry.status === "expiring"
+                            ? "warn"
+                            : "good"
                         }
-                        className="flex items-center gap-1 rounded-sm border border-[#2f3642] bg-[#1a1f26] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-300 hover:border-accent"
-                        title="Export expiry reminder to Calendar (.ics)"
+                        pulse={expiry.status === "expired"}
                       >
-                        <CalendarPlus className="h-3 w-3 text-accent" /> .ics
-                      </button>
+                        {expiry.label}
+                      </StatusPill>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2.5">
+                      <div className="panel-inset px-3 py-2">
+                        <span className="spec-label block">Issuer</span>
+                        <span className="text-xs font-medium text-zinc-200 truncate block mt-0.5">
+                          {doc.issuer || "—"}
+                        </span>
+                      </div>
+                      <div className="panel-inset px-3 py-2">
+                        <span className="spec-label block">Expiry Date</span>
+                        <span className="text-xs font-semibold text-zinc-100 telemetry-num block mt-0.5">
+                          {doc.expiryDate ? formatDateDdMm(doc.expiryDate, true) : "Permanent"}
+                        </span>
+                      </div>
+                    </div>
+                    {doc.notes && (
+                      <p className="text-[11px] text-zinc-400 mt-3 leading-relaxed">{doc.notes}</p>
                     )}
                   </div>
-                  <button
-                    onClick={() => deleteDocument(doc.id)}
-                    className="p-1.5 text-[#5c6575] hover:text-rose-400 transition"
-                    title="Delete document"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+
+                  <div className="mt-4 pt-3.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() =>
+                          setViewer({
+                            kind: "document",
+                            id: doc.id,
+                            title: doc.title,
+                            subtitle: `${doc.category} · ${doc.documentNumber}${doc.expiryDate ? ` · Exp ${formatDateDdMm(doc.expiryDate, true)}` : ""}`,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition ${
+                          doc.attachment
+                            ? "border-accent-soft bg-accent-soft text-accent"
+                            : "border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
+                        }`}
+                      >
+                        <Paperclip className="h-3 w-3" />
+                        {doc.attachment ? "View Copy" : "Upload Copy"}
+                      </button>
+                      {doc.expiryDate && (
+                        <button
+                          onClick={() =>
+                            exportCalendarIcs({
+                              title: `Renew ${activeBike.model}: ${doc.title}`,
+                              description: `${doc.category} (${doc.documentNumber}) expires on ${doc.expiryDate}.`,
+                              dateIso: doc.expiryDate!,
+                            })
+                          }
+                          className="btn-secondary px-2.5 py-1.5 text-[11px]"
+                        >
+                          <CalendarPlus className="h-3 w-3 text-accent" /> .ics
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => deleteDocument(doc.id)}
+                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {evaluatedDocs.length === 0 && (
-              <div className="md:col-span-2 panel p-10 text-center text-xs text-[#6d7685]">
+              <div className="md:col-span-2 panel p-12 text-center text-xs text-zinc-500">
                 No documents saved for {activeBike.model}. Add Insurance, RC, or PUC above.
               </div>
             )}
@@ -1314,18 +1396,21 @@ export function TrackerView({
 
       {/* PEER DATA */}
       {!isSolo && effectiveSubTab === "compare" && (
-        <div className="space-y-4">
-          <div className="panel p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#262b34]">
+        <div className="space-y-4 animate-view-in">
+          <div className="panel p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.07]">
               <div>
                 <div className="spec-label">Platform Benchmarks</div>
-                <h2 className="text-lg font-bold text-white mt-0.5">
-                  {activeBike.model} — Owner Dataset (n={benchmark.sampleSize.toLocaleString("en-IN")})
+                <h2 className="font-display text-lg font-bold text-white mt-0.5">
+                  {activeBike.model} Owner Dataset{" "}
+                  <span className="text-zinc-500 text-sm font-normal">
+                    (n={benchmark.sampleSize.toLocaleString("en-IN")})
+                  </span>
                 </h2>
               </div>
-              <span className="border border-accent-soft bg-accent-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-accent telemetry-num">
+              <StatusPill tone={mileageDelta >= 0 ? "good" : "warn"}>
                 {mileageDelta >= 0 ? `+${mileageDelta}` : mileageDelta} km/L vs Avg
-              </span>
+              </StatusPill>
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 mt-5">
@@ -1357,7 +1442,7 @@ export function TrackerView({
                 higherIsBetter
               />
               <CompareMeter
-                label="Cost per km (lower = better)"
+                label="Cost per km (lower is better)"
                 youLabel={`₹${totalCostPerKm}`}
                 peerLabel={`₹${benchmark.avgCostPerKmInr}`}
                 youValue={totalCostPerKm}
@@ -1367,21 +1452,21 @@ export function TrackerView({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-[#262b34]">
-              <div className="panel-inset p-3.5">
-                <div className="spec-label">1st Service Avg</div>
+            <div className="grid grid-cols-3 gap-3 mt-6 pt-5 border-t border-white/[0.07]">
+              <div className="panel-inset p-4">
+                <div className="spec-label">1st Service</div>
                 <div className="text-lg font-bold text-white telemetry-num mt-1">
                   {formatInr(benchmark.firstServiceAvgInr)}
                 </div>
               </div>
-              <div className="panel-inset p-3.5">
-                <div className="spec-label">2nd Service Avg</div>
+              <div className="panel-inset p-4">
+                <div className="spec-label">2nd Service</div>
                 <div className="text-lg font-bold text-white telemetry-num mt-1">
                   {formatInr(benchmark.secondServiceAvgInr)}
                 </div>
               </div>
-              <div className="panel-inset p-3.5">
-                <div className="spec-label">Annual Service Avg</div>
+              <div className="panel-inset p-4">
+                <div className="spec-label">Annual Avg</div>
                 <div className="text-lg font-bold text-white telemetry-num mt-1">
                   {formatInr(benchmark.avgAnnualServiceInr)}
                 </div>
@@ -1389,23 +1474,23 @@ export function TrackerView({
             </div>
           </div>
 
-          <div className="panel p-5">
-            <div className="spec-label">Owner Feedback</div>
-            <h3 className="text-base font-bold text-white mt-0.5 mb-4">
+          <div className="panel p-5 sm:p-6">
+            <div className="spec-label">Reliability Reports</div>
+            <h3 className="font-display text-base font-bold text-white mt-0.5 mb-4">
               Common Issues on {activeBike.model}
             </h3>
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               {benchmark.commonIssues.map((issue) => (
                 <div key={issue.title}>
                   <div className="flex items-center justify-between text-xs mb-1.5">
                     <span className="text-zinc-200 font-medium">{issue.title}</span>
-                    <span className="text-accent font-bold telemetry-num">
+                    <span className="text-brand font-bold telemetry-num">
                       {issue.percentAffected}%
                     </span>
                   </div>
-                  <div className="h-2 w-full bg-[#1d222b]">
+                  <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
                     <div
-                      className="h-full bg-accent transition-colors duration-300"
+                      className="h-full rounded-full bg-brand transition-all duration-500"
                       style={{ width: `${issue.percentAffected}%` }}
                     />
                   </div>
@@ -1418,8 +1503,12 @@ export function TrackerView({
 
       {/* MODALS */}
       {modal === "fuel" && (
-        <Modal title="Log Fuel Fill-up" onClose={() => setModal(null)}>
-          <form onSubmit={handleAddFuel} className="space-y-3">
+        <Modal
+          title="Log Fuel Fill-up"
+          subtitle={`${activeBike.brand} ${activeBike.model}`}
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddFuel} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date">
                 <input type="date" value={fDate} onChange={(e) => setFDate(e.target.value)} required className={inputCls} />
@@ -1439,14 +1528,14 @@ export function TrackerView({
                 <input type="number" step="1" value={fTotal} onChange={(e) => onTotalChange(e.target.value)} required className={`${inputCls} telemetry-num`} />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <label className="flex items-center gap-2 panel-inset px-3 py-2 cursor-pointer select-none">
-                <input type="checkbox" checked={fFullTank} onChange={(e) => setFFullTank(e.target.checked)} className="accent-orange-500" />
-                <span className="font-semibold text-zinc-200">Full Tank</span>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <label className="flex items-center gap-2.5 panel-inset px-3 py-2.5 cursor-pointer select-none">
+                <input type="checkbox" checked={fFullTank} onChange={(e) => setFFullTank(e.target.checked)} className="accent-amber-500 h-4 w-4 rounded" />
+                <span className="font-medium text-zinc-200">Full Tank</span>
               </label>
-              <label className="flex items-center gap-2 panel-inset px-3 py-2 cursor-pointer select-none">
-                <input type="checkbox" checked={fMissedPrev} onChange={(e) => setFMissedPrev(e.target.checked)} className="accent-orange-500" />
-                <span className="font-semibold text-zinc-300">Missed prev fill</span>
+              <label className="flex items-center gap-2.5 panel-inset px-3 py-2.5 cursor-pointer select-none">
+                <input type="checkbox" checked={fMissedPrev} onChange={(e) => setFMissedPrev(e.target.checked)} className="accent-amber-500 h-4 w-4 rounded" />
+                <span className="font-medium text-zinc-300">Missed prev fill</span>
               </label>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1469,24 +1558,28 @@ export function TrackerView({
             <Field label="Fuel Station">
               <input type="text" value={fStation} onChange={(e) => setFStation(e.target.value)} className={inputCls} />
             </Field>
-            <Field label="Note (optional)">
+            <Field label="Note" hint="Optional">
               <input type="text" value={fNote} onChange={(e) => setFNote(e.target.value)} placeholder="Trip or fuel grade note" className={inputCls} />
             </Field>
             <AttachmentPicker
-              label="Receipt Photo / PDF (optional)"
+              label="Receipt Photo / PDF"
               value={fReceipt}
               onChange={setFReceipt}
             />
-            <button type="submit" className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink mt-2">
-              Save Fuel Entry
+            <button type="submit" className="btn-primary w-full py-3 mt-1">
+              Save Fuel Entry ({formatInr(Number(fTotal) || 0)})
             </button>
           </form>
         </Modal>
       )}
 
       {modal === "service" && (
-        <Modal title="Log Service / Repair" onClose={() => setModal(null)}>
-          <form onSubmit={handleAddService} className="space-y-3">
+        <Modal
+          title="Log Service / Repair"
+          subtitle={`${activeBike.brand} ${activeBike.model}`}
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddService} className="space-y-3.5">
             <Field label="Work Order Title">
               <input type="text" value={sTitle} onChange={(e) => setSTitle(e.target.value)} placeholder="e.g. 15,000 km Annual Service" required className={inputCls} />
             </Field>
@@ -1518,15 +1611,15 @@ export function TrackerView({
                 <input type="text" value={sWorkshop} onChange={(e) => setSWorkshop(e.target.value)} className={inputCls} />
               </Field>
             </div>
-            <Field label="Notes">
+            <Field label="Notes" hint="Optional">
               <input type="text" value={sNotes} onChange={(e) => setSNotes(e.target.value)} placeholder="Oil grade, parts replaced" className={inputCls} />
             </Field>
             <AttachmentPicker
-              label="Service Bill / Invoice (optional)"
+              label="Service Bill / Invoice"
               value={sReceipt}
               onChange={setSReceipt}
             />
-            <button type="submit" className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink mt-2">
+            <button type="submit" className="btn-primary w-full py-3 mt-1">
               Save Work Order ({formatInr((Number(sParts) || 0) + (Number(sLabor) || 0))})
             </button>
           </form>
@@ -1534,8 +1627,12 @@ export function TrackerView({
       )}
 
       {modal === "reminder" && (
-        <Modal title="Schedule Service Alert" onClose={() => setModal(null)}>
-          <form onSubmit={handleAddReminder} className="space-y-3">
+        <Modal
+          title="Schedule Service Alert"
+          subtitle="Track by odometer interval or time"
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddReminder} className="space-y-3.5">
             <Field label="Alert Title">
               <input type="text" value={rTitle} onChange={(e) => setRTitle(e.target.value)} placeholder="e.g. Air Filter Swap" required className={inputCls} />
             </Field>
@@ -1557,15 +1654,20 @@ export function TrackerView({
             <Field label="Estimated Cost (₹)">
               <input type="number" value={rEstCost} onChange={(e) => setREstCost(e.target.value)} className={`${inputCls} telemetry-num`} />
             </Field>
-            <button type="submit" className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink mt-2">
+            <button type="submit" className="btn-primary w-full py-3 mt-1">
               Create Interval Alert
             </button>
           </form>
         </Modal>
       )}
+
       {modal === "document" && (
-        <Modal title="Store Vehicle Document" onClose={() => setModal(null)}>
-          <form onSubmit={handleAddDocument} className="space-y-3">
+        <Modal
+          title="Store Vehicle Document"
+          subtitle="Saved locally & synced via Drive"
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddDocument} className="space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Category">
                 <select
@@ -1583,7 +1685,7 @@ export function TrackerView({
                   type="text"
                   value={dNumber}
                   onChange={(e) => setDNumber(e.target.value)}
-                  placeholder="e.g. POL-123456"
+                  placeholder="POL-123456"
                   className={`${inputCls} uppercase telemetry-num`}
                 />
               </Field>
@@ -1609,23 +1711,13 @@ export function TrackerView({
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Issue Date">
-                <input
-                  type="date"
-                  value={dIssueDate}
-                  onChange={(e) => setDIssueDate(e.target.value)}
-                  className={inputCls}
-                />
+                <input type="date" value={dIssueDate} onChange={(e) => setDIssueDate(e.target.value)} className={inputCls} />
               </Field>
-              <Field label="Expiry Date (optional)">
-                <input
-                  type="date"
-                  value={dExpiryDate}
-                  onChange={(e) => setDExpiryDate(e.target.value)}
-                  className={inputCls}
-                />
+              <Field label="Expiry Date" hint="Optional">
+                <input type="date" value={dExpiryDate} onChange={(e) => setDExpiryDate(e.target.value)} className={inputCls} />
               </Field>
             </div>
-            <Field label="Notes (optional)">
+            <Field label="Notes" hint="Optional">
               <input
                 type="text"
                 value={dNotes}
@@ -1639,7 +1731,7 @@ export function TrackerView({
               value={dAttachment}
               onChange={setDAttachment}
             />
-            <button type="submit" className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink mt-2">
+            <button type="submit" className="btn-primary w-full py-3 mt-1">
               Save to Document Vault
             </button>
           </form>
@@ -1663,84 +1755,59 @@ export function TrackerView({
   );
 }
 
-const inputCls =
-  "w-full rounded-sm border border-[#2f3642] bg-[#0c0f13] px-3 py-2 text-sm text-white focus:border-accent focus:outline-none";
-
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="spec-label block mb-1.5">{label}</label>
-      {children}
-    </div>
-  );
-}
-
-function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="w-full max-w-md border border-[#323946] bg-[#14171c] p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#262b34]">
-          <h2 className="text-sm font-black uppercase tracking-[0.12em] text-white">{title}</h2>
-          <button onClick={onClose} className="p-1 text-[#7c8594] hover:text-white">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function StripMetric({
+function KpiCard({
+  icon: Icon,
   label,
   value,
   unit,
-  sub,
-  subTone,
-  highlight,
+  accent,
+  footer,
 }: {
+  icon: React.ElementType;
   label: string;
   value: string;
   unit?: string;
-  sub?: string;
-  subTone?: "good" | "warn";
-  highlight?: boolean;
+  accent?: boolean;
+  footer?: React.ReactNode;
 }) {
   return (
-    <div className="p-4 border-r border-b lg:border-b-0 border-[#262b34] last:border-r-0">
-      <div className="spec-label">{label}</div>
-      <div className="mt-1.5 flex items-baseline gap-1">
-        <span
-          className={`text-xl sm:text-2xl font-bold telemetry-num ${
-            highlight ? "text-accent" : "text-white"
-          }`}
-        >
-          {value}
-        </span>
-        {unit && <span className="text-[11px] font-semibold text-[#6d7685]">{unit}</span>}
-      </div>
-      {sub && (
+    <div
+      className={`panel p-4 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden ${
+        accent ? "border-accent-soft" : ""
+      }`}
+    >
+      {accent && (
         <div
-          className={`text-[11px] mt-1 telemetry-num ${
-            subTone === "good"
-              ? "text-emerald-400"
-              : subTone === "warn"
-              ? "text-amber-400"
-              : "text-[#6d7685]"
+          className="absolute -top-10 -right-10 h-28 w-28 rounded-full blur-2xl opacity-20 pointer-events-none"
+          style={{ backgroundColor: "var(--accent)" }}
+        />
+      )}
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="spec-label">{label}</span>
+        <div
+          className={`flex h-7 w-7 items-center justify-center rounded-lg border ${
+            accent
+              ? "border-accent-soft bg-accent-soft text-accent"
+              : "border-white/[0.08] bg-white/[0.04] text-zinc-400"
           }`}
         >
-          {sub}
+          <Icon className="h-3.5 w-3.5" />
         </div>
-      )}
+      </div>
+
+      <div className="relative">
+        <div className="flex items-baseline gap-1.5">
+          <span
+            className={`text-2xl sm:text-[26px] font-bold tracking-tight telemetry-num ${
+              accent ? "text-accent" : "text-white"
+            }`}
+          >
+            {value}
+          </span>
+          {unit && <span className="text-xs font-medium text-zinc-500">{unit}</span>}
+        </div>
+        {footer && <div className="mt-2">{footer}</div>}
+      </div>
     </div>
   );
 }
@@ -1757,10 +1824,11 @@ function EfficiencyDial({
   accentHex: string;
 }) {
   const ratio = Math.max(0, Math.min(1, value / Math.max(1, max)));
-  const peerRatio = peerAvg !== undefined ? Math.max(0, Math.min(1, peerAvg / Math.max(1, max))) : null;
-  const cx = 100;
-  const cy = 96;
-  const r = 72;
+  const peerRatio =
+    peerAvg !== undefined ? Math.max(0, Math.min(1, peerAvg / Math.max(1, max))) : null;
+  const cx = 110;
+  const cy = 104;
+  const r = 78;
   const startAngle = Math.PI;
   const endAngle = 0;
 
@@ -1770,27 +1838,47 @@ function EfficiencyDial({
   };
 
   const [px, py] = pt(ratio);
-  const peerPts = peerRatio !== null ? [pt(peerRatio, r + 9), pt(peerRatio, r - 9)] : null;
-
-  const ticks = Array.from({ length: 11 }, (_, i) => i / 10);
+  const peerPts =
+    peerRatio !== null ? [pt(peerRatio, r + 10), pt(peerRatio, r - 10)] : null;
+  const ticks = Array.from({ length: 17 }, (_, i) => i / 16);
 
   return (
-    <svg viewBox="0 0 200 118" className="w-full max-w-[240px] mx-auto block">
+    <svg viewBox="0 0 220 124" className="w-full max-w-[260px] mx-auto block overflow-visible">
+      <defs>
+        <filter id="dialGlow" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="4" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      {/* Track */}
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
         fill="none"
-        stroke="#222730"
+        stroke="rgba(255,255,255,0.07)"
         strokeWidth="12"
+        strokeLinecap="round"
       />
+
+      {/* Glow Arc */}
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}`}
         fill="none"
         stroke={accentHex}
         strokeWidth="12"
+        strokeLinecap="round"
+        filter="url(#dialGlow)"
+        style={{ transition: "all 600ms cubic-bezier(0.22, 1, 0.36, 1)" }}
       />
-      {ticks.map((t) => {
-        const [x1, y1] = pt(t, r - 12);
-        const [x2, y2] = pt(t, r - 18);
+
+      {/* Precision Ticks */}
+      {ticks.map((t, idx) => {
+        const major = idx % 4 === 0;
+        const [x1, y1] = pt(t, r - 13);
+        const [x2, y2] = pt(t, r - (major ? 22 : 18));
         return (
           <line
             key={t}
@@ -1798,33 +1886,56 @@ function EfficiencyDial({
             y1={y1}
             x2={x2}
             y2={y2}
-            stroke={t <= ratio ? "#9aa3b2" : "#303642"}
-            strokeWidth="1.5"
+            stroke={t <= ratio ? "rgba(255,255,255,0.65)" : "rgba(255,255,255,0.12)"}
+            strokeWidth={major ? "1.8" : "1"}
+            strokeLinecap="round"
           />
         );
       })}
+
+      {/* Peer Avg Marker */}
       {peerPts && (
-        <line x1={peerPts[0][0]} y1={peerPts[0][1]} x2={peerPts[1][0]} y2={peerPts[1][1]} stroke="#ffffff" strokeWidth="2.5" />
+        <line
+          x1={peerPts[0][0]}
+          y1={peerPts[0][1]}
+          x2={peerPts[1][0]}
+          y2={peerPts[1][1]}
+          stroke="#ffffff"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
       )}
+
+      {/* Value Tip Cap */}
+      <circle
+        cx={px}
+        cy={py}
+        r="5"
+        fill="#08090c"
+        stroke="#ffffff"
+        strokeWidth="2.5"
+      />
+
+      {/* Digital Readout */}
       <text
         x={cx}
         y={cy - 18}
         textAnchor="middle"
         fill="#ffffff"
-        fontSize="28"
+        fontSize="32"
         fontWeight="700"
-        fontFamily="ui-monospace, SFMono-Regular, monospace"
+        fontFamily="var(--font-jetbrains), ui-monospace, monospace"
       >
         {value.toFixed(1)}
       </text>
       <text
         x={cx}
-        y={cy - 2}
+        y={cy - 1}
         textAnchor="middle"
-        fill="#7c8594"
-        fontSize="9"
-        fontWeight="700"
-        letterSpacing="2"
+        fill="#8b95a7"
+        fontSize="9.5"
+        fontWeight="600"
+        letterSpacing="2.2"
       >
         KM / LITRE
       </text>
@@ -1854,31 +1965,37 @@ function CompareMeter({
   const peerPct = Math.min(100, Math.max(6, (peerValue / maxValue) * 100));
 
   return (
-    <div className="space-y-2">
+    <div className="panel-inset p-4 space-y-3">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-bold text-zinc-200">{label}</span>
-        <span
-          className={`text-[10px] font-bold uppercase tracking-wider ${
-            isBetter ? "text-emerald-400" : "text-amber-400"
-          }`}
-        >
-          {isBetter ? "Better than avg" : "Below avg"}
-        </span>
+        <span className="font-semibold text-white">{label}</span>
+        <StatusPill tone={isBetter ? "good" : "warn"}>
+          {isBetter ? "Ahead" : "Below avg"}
+        </StatusPill>
       </div>
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span className="w-10 text-[10px] font-bold uppercase text-accent">You</span>
-          <div className="h-2.5 flex-1 bg-[#1e232c]">
-            <div className="h-full bg-accent transition-colors duration-300" style={{ width: `${youPct}%` }} />
+      <div className="space-y-2">
+        <div className="flex items-center gap-3">
+          <span className="w-8 text-[10px] font-bold uppercase text-accent">You</span>
+          <div className="h-2.5 flex-1 rounded-full bg-white/[0.06] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-accent transition-all duration-500"
+              style={{ width: `${youPct}%` }}
+            />
           </div>
-          <span className="w-16 text-right text-xs font-bold text-white telemetry-num">{youLabel}</span>
+          <span className="w-16 text-right text-xs font-bold text-white telemetry-num">
+            {youLabel}
+          </span>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-10 text-[10px] font-bold uppercase text-[#6d7685]">Avg</span>
-          <div className="h-2.5 flex-1 bg-[#1e232c]">
-            <div className="h-full bg-[#5b6474]" style={{ width: `${peerPct}%` }} />
+        <div className="flex items-center gap-3">
+          <span className="w-8 text-[10px] font-semibold uppercase text-zinc-500">Avg</span>
+          <div className="h-2.5 flex-1 rounded-full bg-white/[0.06] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-zinc-500/70 transition-all duration-500"
+              style={{ width: `${peerPct}%` }}
+            />
           </div>
-          <span className="w-16 text-right text-xs text-[#8a94a6] telemetry-num">{peerLabel}</span>
+          <span className="w-16 text-right text-xs text-zinc-400 telemetry-num">
+            {peerLabel}
+          </span>
         </div>
       </div>
     </div>

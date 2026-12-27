@@ -12,10 +12,10 @@ import {
   Plus,
   Send,
   Users,
-  X,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { PostCategory } from "@/lib/types";
+import { Field, FilterChip, inputCls, Modal, StatusPill } from "./ui";
 
 type CommunityTab = "feed" | "meetups";
 
@@ -90,41 +90,38 @@ export function CommunityView() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#323a46]">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="spec-label">Community · Clubs & Feed</div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
             Enthusiast Feed
           </h1>
-          <p className="text-xs text-[#9ca7b8] mt-1">
-            Dawn run reports, real economy logs, service bills, Q&A, and local group meets.
+          <p className="text-xs text-zinc-400 mt-1">
+            Dawn run reports, economy logs, service bills, Q&amp;A, and local group meets.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center border border-[#323a46] bg-[#12151a]">
+          <div className="flex items-center rounded-xl border border-white/[0.08] bg-white/[0.03] p-1">
             <button
               onClick={() => setTab("feed")}
-              className={`px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition ${
-                tab === "feed" ? "bg-accent text-accent-ink" : "text-[#9ca7b8] hover:text-white"
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                tab === "feed" ? "bg-white/[0.11] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
               Feed ({state.posts.length})
             </button>
             <button
               onClick={() => setTab("meetups")}
-              className={`px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider transition ${
-                tab === "meetups" ? "bg-accent text-accent-ink" : "text-[#9ca7b8] hover:text-white"
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                tab === "meetups" ? "bg-white/[0.11] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
               Meetups ({state.meetups.length})
             </button>
           </div>
-          <button
-            onClick={() => setShowPostModal(true)}
-            className="flex items-center gap-1.5 rounded-sm bg-accent hover:bg-accent-hover px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-accent-ink"
-          >
+          <button onClick={() => setShowPostModal(true)} className="btn-brand px-4 py-2.5">
             <Plus className="h-3.5 w-3.5" /> Post
           </button>
         </div>
@@ -132,74 +129,57 @@ export function CommunityView() {
 
       {tab === "feed" ? (
         <div className="space-y-4">
-          {/* Filters */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setFilter(cat)}
-                className={`shrink-0 rounded-sm px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
-                  filter === cat
-                    ? "bg-white text-[#060708]"
-                    : "border border-[#323a46] bg-[#12151a] text-[#9ca7b8] hover:text-white"
-                }`}
-              >
+              <FilterChip key={cat} active={filter === cat} onClick={() => setFilter(cat)}>
                 {cat}
-              </button>
+              </FilterChip>
             ))}
           </div>
 
-          {/* Posts */}
-          <div className="space-y-4">
+          <div className="space-y-4 max-w-3xl">
             {filteredPosts.map((post) => {
               const VIcon = post.kind === "car" ? Car : BikeIcon;
               const isOpen = openCommentsId === post.id;
               return (
                 <article key={post.id} className="panel overflow-hidden">
-                  <div className="p-5">
+                  <div className="p-5 sm:p-6">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center border border-[#3a4352] bg-[#0b0d11] text-accent shrink-0">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-soft bg-brand-soft text-brand shrink-0">
                           <VIcon className="h-5 w-5" />
                         </div>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-white">{post.author}</span>
-                            <span className="text-xs text-[#9ca7b8]">{post.handle}</span>
-                            <span className="border border-[#3a4352] bg-[#0b0d11] px-1.5 py-0.5 text-[10px] font-bold uppercase text-accent">
-                              {post.vehicleModel}
-                            </span>
+                            <span className="text-sm font-semibold text-white">{post.author}</span>
+                            <span className="text-xs text-zinc-500">{post.handle}</span>
+                            <StatusPill tone="brand">{post.vehicleModel}</StatusPill>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-[#9ca7b8] mt-0.5">
+                          <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
                             <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3 w-3" /> {post.location}
+                              <MapPin className="h-3 w-3 text-zinc-500" /> {post.location}
                             </span>
                             <span>·</span>
                             <span>{post.timeAgo}</span>
                           </div>
                         </div>
                       </div>
-                      <span className="shrink-0 border border-[#3a4352] bg-[#1a1f27] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-200">
-                        {post.category}
-                      </span>
+                      <StatusPill tone="neutral">{post.category}</StatusPill>
                     </div>
 
-                    <h2 className="text-base sm:text-lg font-bold text-white mt-4 leading-snug">
+                    <h2 className="font-display text-base sm:text-lg font-bold text-white mt-4 leading-snug">
                       {post.title}
                     </h2>
-                    <p className="text-sm text-[#c8d0dc] mt-1.5 leading-relaxed">
+                    <p className="text-sm text-zinc-300 mt-1.5 leading-relaxed">
                       {post.body}
                     </p>
 
                     {post.stats && post.stats.length > 0 && (
-                      <div className="grid grid-cols-3 border border-[#2a313d] bg-[#0b0d11] mt-4">
-                        {post.stats.map((st, idx) => (
-                          <div
-                            key={st.label}
-                            className={`p-3 ${idx < post.stats!.length - 1 ? "border-r border-[#2a313d]" : ""}`}
-                          >
+                      <div className="grid grid-cols-3 gap-2.5 mt-4">
+                        {post.stats.map((st) => (
+                          <div key={st.label} className="panel-inset p-3">
                             <div className="spec-label">{st.label}</div>
-                            <div className="text-sm font-bold text-accent telemetry-num mt-0.5">
+                            <div className="text-sm font-bold text-brand telemetry-num mt-0.5">
                               {st.value}
                             </div>
                           </div>
@@ -209,21 +189,25 @@ export function CommunityView() {
                   </div>
 
                   {/* Action Bar */}
-                  <div className="flex items-center justify-between px-5 py-2.5 border-t border-[#2a313d] bg-[#0d1014]">
-                    <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-between px-5 sm:px-6 py-3 border-t border-white/[0.06] bg-white/[0.015]">
+                    <div className="flex items-center gap-2">
                       <button
                         onClick={() => togglePostLike(post.id)}
-                        className={`flex items-center gap-1.5 text-xs font-bold transition ${
-                          post.likedByMe ? "text-accent" : "text-[#9ca7b8] hover:text-white"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                          post.likedByMe
+                            ? "text-brand bg-brand-soft"
+                            : "text-zinc-400 hover:text-white hover:bg-white/[0.05]"
                         }`}
                       >
-                        <Heart className={`h-4 w-4 ${post.likedByMe ? "fill-accent" : ""}`} />
+                        <Heart className={`h-4 w-4 ${post.likedByMe ? "fill-brand" : ""}`} />
                         <span className="telemetry-num">{post.likes}</span>
                       </button>
                       <button
                         onClick={() => setOpenCommentsId(isOpen ? null : post.id)}
-                        className={`flex items-center gap-1.5 text-xs font-bold transition ${
-                          isOpen ? "text-white" : "text-[#9ca7b8] hover:text-white"
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                          isOpen
+                            ? "text-white bg-white/[0.08]"
+                            : "text-zinc-400 hover:text-white hover:bg-white/[0.05]"
                         }`}
                       >
                         <MessageSquare className="h-4 w-4" />
@@ -232,49 +216,46 @@ export function CommunityView() {
                     </div>
                     <button
                       onClick={() => togglePostBookmark(post.id)}
-                      className="text-[#9ca7b8] hover:text-accent transition"
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-brand hover:bg-white/[0.05] transition"
                       title="Save post"
                     >
                       <Bookmark
-                        className={`h-4 w-4 ${post.bookmarked ? "fill-accent text-accent" : ""}`}
+                        className={`h-4 w-4 ${post.bookmarked ? "fill-brand text-brand" : ""}`}
                       />
                     </button>
                   </div>
 
-                  {/* Comments Thread */}
+                  {/* Threaded Replies */}
                   {isOpen && (
-                    <div className="border-t border-[#2a313d] bg-[#0b0d11] p-4 space-y-3">
+                    <div className="border-t border-white/[0.06] bg-[#090b10]/80 p-5 space-y-3">
                       {post.comments.map((c) => (
-                        <div key={c.id} className="text-xs border-l-2 border-[#323a46] pl-3">
+                        <div key={c.id} className="text-xs border-l-2 border-white/12 pl-3.5 py-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-white">{c.author}</span>
-                            <span className="text-[10px] text-accent font-semibold">
+                            <span className="font-semibold text-white">{c.author}</span>
+                            <span className="text-[10px] text-brand font-semibold">
                               {c.vehicleLabel}
                             </span>
-                            <span className="text-[10px] text-[#9ca7b8]">{c.timeAgo}</span>
+                            <span className="text-[10px] text-zinc-500">{c.timeAgo}</span>
                           </div>
-                          <p className="text-[#c8d0dc] mt-0.5">{c.text}</p>
+                          <p className="text-zinc-300 mt-1 leading-relaxed">{c.text}</p>
                         </div>
                       ))}
                       {post.comments.length === 0 && (
-                        <p className="text-xs text-[#9ca7b8]">No replies yet — start the thread.</p>
+                        <p className="text-xs text-zinc-500">No replies yet — start the thread.</p>
                       )}
                       <form
                         onSubmit={(e) => handleCommentSubmit(e, post.id)}
-                        className="flex gap-2 pt-1"
+                        className="flex gap-2 pt-2"
                       >
                         <input
                           type="text"
                           value={commentDraft}
                           onChange={(e) => setCommentDraft(e.target.value)}
                           placeholder={`Reply as ${activeBike.model}...`}
-                          className="flex-1 rounded-sm border border-[#323a46] bg-[#12151a] px-3 py-1.5 text-xs text-white focus:border-accent focus:outline-none"
+                          className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-brand focus:outline-none"
                         />
-                        <button
-                          type="submit"
-                          className="flex items-center gap-1 rounded-sm bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-ink"
-                        >
-                          <Send className="h-3 w-3" /> Send
+                        <button type="submit" className="btn-brand px-3.5 py-2">
+                          <Send className="h-3.5 w-3.5" /> Send
                         </button>
                       </form>
                     </div>
@@ -283,44 +264,45 @@ export function CommunityView() {
               );
             })}
             {filteredPosts.length === 0 && (
-              <div className="panel p-10 text-center text-xs text-[#9ca7b8]">
+              <div className="panel p-12 text-center text-xs text-zinc-500">
                 No posts for this filter yet.
               </div>
             )}
           </div>
         </div>
       ) : (
-        /* Meetups Grid */
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 animate-view-in">
           {state.meetups.map((m) => (
-            <div key={m.id} className="panel p-5 flex flex-col justify-between">
+            <div key={m.id} className="panel-interactive p-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="border border-accent-soft bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
-                    {m.vehicleFocus}
-                  </span>
-                  <span className="text-[11px] font-bold text-white telemetry-num inline-flex items-center gap-1">
-                    <Calendar className="h-3 w-3 text-accent" />
+                  <StatusPill tone="brand">{m.vehicleFocus}</StatusPill>
+                  <span className="text-xs font-semibold text-zinc-200 telemetry-num inline-flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-brand" />
                     {m.dateLabel}
                   </span>
                 </div>
-                <h2 className="text-base font-bold text-white mt-3">{m.title}</h2>
-                <p className="text-xs text-[#c8d0dc] mt-1">{m.routeSummary}</p>
-                <div className="text-[11px] text-[#9ca7b8] mt-2">
+                <h2 className="font-display text-base font-bold text-white mt-3.5">
+                  {m.title}
+                </h2>
+                <p className="text-xs text-zinc-300 mt-1.5 leading-relaxed">
+                  {m.routeSummary}
+                </p>
+                <div className="text-[11px] text-zinc-400 mt-2.5">
                   {m.city} · Hosted by <span className="text-white font-semibold">{m.host}</span>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-[#2a313d] flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#c8d0dc] telemetry-num">
-                  <Users className="h-3.5 w-3.5 text-accent" />
+              <div className="mt-4 pt-4 border-t border-white/[0.06] flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-300 telemetry-num">
+                  <Users className="h-3.5 w-3.5 text-brand" />
                   {m.attendees} going
                 </span>
                 <button
                   onClick={() => toggleMeetupJoin(m.id)}
-                  className={`rounded-sm px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+                  className={`rounded-[10px] px-4 py-2 text-xs font-bold transition ${
                     m.joined
-                      ? "border border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
-                      : "bg-accent text-accent-ink hover:bg-accent-hover"
+                      ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20"
+                      : "btn-brand"
                   }`}
                 >
                   {m.joined ? "Joined" : "Join Run"}
@@ -331,78 +313,44 @@ export function CommunityView() {
         </div>
       )}
 
-      {/* New Post Modal */}
       {showPostModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-          <div className="w-full max-w-md border border-[#455060] bg-[#12151a] p-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#323a46]">
-              <h2 className="text-sm font-black uppercase tracking-[0.12em] text-white">
-                New Community Post
-              </h2>
-              <button onClick={() => setShowPostModal(false)} className="p-1 text-[#9ca7b8] hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
+        <Modal
+          title="New Community Post"
+          subtitle={`Publishing as ${activeBike.brand} ${activeBike.model}`}
+          onClose={() => setShowPostModal(false)}
+        >
+          <form onSubmit={handleCreatePost} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Category">
+                <select value={pCat} onChange={(e) => setPCat(e.target.value as PostCategory)} className={inputCls}>
+                  {(["Trip", "Economy", "Service", "Build", "Help"] as PostCategory[]).map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Location">
+                <input type="text" value={pLocation} onChange={(e) => setPLocation(e.target.value)} placeholder="City / Route" className={inputCls} />
+              </Field>
             </div>
-            <form onSubmit={handleCreatePost} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="spec-label block mb-1.5">Category</label>
-                  <select
-                    value={pCat}
-                    onChange={(e) => setPCat(e.target.value as PostCategory)}
-                    className={inputCls}
-                  >
-                    {(["Trip", "Economy", "Service", "Build", "Help"] as PostCategory[]).map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="spec-label block mb-1.5">Location</label>
-                  <input
-                    type="text"
-                    value={pLocation}
-                    onChange={(e) => setPLocation(e.target.value)}
-                    placeholder="City / Route"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="spec-label block mb-1.5">Title</label>
-                <input
-                  type="text"
-                  required
-                  value={pTitle}
-                  onChange={(e) => setPTitle(e.target.value)}
-                  placeholder="Share a run, bill, economy tip, or question"
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="spec-label block mb-1.5">Details</label>
-                <textarea
-                  rows={4}
-                  required
-                  value={pBody}
-                  onChange={(e) => setPBody(e.target.value)}
-                  placeholder="Tagged automatically with your active vehicle..."
-                  className={inputCls}
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full rounded-sm bg-accent hover:bg-accent-hover py-2.5 text-xs font-bold uppercase tracking-widest text-accent-ink"
-              >
-                Publish as {activeBike.model}
-              </button>
-            </form>
-          </div>
-        </div>
+            <Field label="Title">
+              <input type="text" required value={pTitle} onChange={(e) => setPTitle(e.target.value)} placeholder="Share a run, bill, economy tip, or question" className={inputCls} />
+            </Field>
+            <Field label="Details">
+              <textarea
+                rows={4}
+                required
+                value={pBody}
+                onChange={(e) => setPBody(e.target.value)}
+                placeholder="Tagged automatically with your active vehicle..."
+                className={inputCls}
+              />
+            </Field>
+            <button type="submit" className="btn-brand w-full py-3 mt-1">
+              Publish as {activeBike.model}
+            </button>
+          </form>
+        </Modal>
       )}
     </div>
   );
 }
-
-const inputCls =
-  "w-full rounded-sm border border-[#323a46] bg-[#0b0d11] px-3 py-2 text-sm text-white focus:border-accent focus:outline-none";

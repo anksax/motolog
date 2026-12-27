@@ -48,28 +48,30 @@ export function AttachmentPicker({
         onChange={(e) => handleFile(e.target.files?.[0])}
       />
       {value ? (
-        <div className="panel-inset px-3 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <FileText className="h-4 w-4 text-accent shrink-0" />
+        <div className="panel-inset px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand shrink-0">
+              <FileText className="h-4 w-4" />
+            </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-white truncate">{value.name}</div>
-              <div className="text-[10px] text-[#7c8594] telemetry-num">
+              <div className="text-[10px] text-zinc-400 telemetry-num">
                 {formatBytes(value.sizeBytes)} · {value.mimeType === "application/pdf" ? "PDF" : "Image"}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="border border-[#2f3642] bg-[#1a1f26] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-200 hover:bg-[#232933]"
+              className="btn-secondary px-2.5 py-1 text-[11px]"
             >
               Replace
             </button>
             <button
               type="button"
               onClick={() => onChange(undefined)}
-              className="p-1 text-[#6d7685] hover:text-rose-400"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
               title="Remove attachment"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -81,13 +83,13 @@ export function AttachmentPicker({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="w-full flex items-center justify-center gap-2 border border-dashed border-[#343c4a] bg-[#0e1115] px-3 py-2.5 text-xs font-semibold text-[#9aa3b2] hover:border-accent hover:text-white transition"
+          className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.05] hover:border-brand-soft px-3 py-3 text-xs font-medium text-zinc-400 hover:text-white transition"
         >
           {busy ? (
             <span>Processing file…</span>
           ) : (
             <>
-              <Upload className="h-3.5 w-3.5 text-accent" />
+              <Upload className="h-3.5 w-3.5 text-brand" />
               <span>Attach receipt photo or PDF</span>
             </>
           )}
@@ -130,51 +132,61 @@ export function AttachmentViewerModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-      <div className="w-full max-w-2xl border border-[#323946] bg-[#14171c] shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#262b34]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-2xl rounded-2xl border border-white/12 bg-[#11151d] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-modal-in">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.07]">
           <div className="min-w-0">
             <div className="spec-label">Stored File</div>
-            <h2 className="text-sm font-black uppercase tracking-[0.08em] text-white truncate">
+            <h2 className="font-display text-sm font-bold text-white truncate mt-0.5">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-[11px] text-[#7c8594] telemetry-num truncate">{subtitle}</p>
+              <p className="text-[11px] text-zinc-400 telemetry-num truncate mt-0.5">{subtitle}</p>
             )}
           </div>
-          <button onClick={onClose} className="p-1.5 text-[#7c8594] hover:text-white">
+          <button
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white transition"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto p-4 bg-[#0c0f13] flex items-center justify-center min-h-[260px]">
+        <div className="flex-1 overflow-auto p-4 bg-[#07090d] flex items-center justify-center min-h-[260px]">
           {attachment ? (
             attachment.mimeType === "application/pdf" ? (
               <iframe
                 src={attachment.dataUrl}
                 title={attachment.name}
-                className="w-full h-[60vh] border border-[#262b34] bg-white"
+                className="w-full h-[60vh] rounded-xl border border-white/10 bg-white"
               />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={attachment.dataUrl}
                 alt={attachment.name}
-                className="max-h-[60vh] w-auto object-contain border border-[#262b34]"
+                className="max-h-[60vh] w-auto object-contain rounded-xl border border-white/10"
               />
             )
           ) : (
             <div className="text-center py-10">
-              <Paperclip className="h-8 w-8 text-[#3f4654] mx-auto mb-2" />
-              <p className="text-sm font-semibold text-zinc-300">No file attached yet</p>
-              <p className="text-xs text-[#6d7685] mt-1">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] border border-white/10 mb-3">
+                <Paperclip className="h-5 w-5 text-zinc-500" />
+              </div>
+              <p className="text-sm font-semibold text-zinc-200">No file attached yet</p>
+              <p className="text-xs text-zinc-500 mt-1">
                 Upload a photo or PDF copy (stored locally on this device).
               </p>
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-[#262b34] bg-[#14171c]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-white/[0.07] bg-[#11151d]">
           <input
             ref={inputRef}
             type="file"
@@ -182,7 +194,7 @@ export function AttachmentViewerModal({
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
-          <div className="text-[11px] text-[#7c8594] telemetry-num truncate">
+          <div className="text-[11px] text-zinc-400 telemetry-num truncate">
             {attachment
               ? `${attachment.name} · ${formatBytes(attachment.sizeBytes)}`
               : "JPG, PNG, WebP, or PDF (max 2 MB)"}
@@ -192,9 +204,9 @@ export function AttachmentViewerModal({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-sm border border-[#323946] bg-[#1a1f26] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-[#242b36]"
+              className="btn-secondary px-3 py-1.5"
             >
-              <Upload className="h-3.5 w-3.5 text-accent" />
+              <Upload className="h-3.5 w-3.5 text-brand" />
               {attachment ? "Replace" : "Upload"}
             </button>
             {attachment && (
@@ -202,7 +214,7 @@ export function AttachmentViewerModal({
                 <a
                   href={attachment.dataUrl}
                   download={attachment.name}
-                  className="flex items-center gap-1.5 rounded-sm bg-accent px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-accent-ink hover:bg-accent-hover"
+                  className="btn-brand px-3 py-1.5"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Save
@@ -210,7 +222,7 @@ export function AttachmentViewerModal({
                 <button
                   type="button"
                   onClick={() => onReplace(undefined)}
-                  className="p-1.5 border border-[#323946] text-[#7c8594] hover:text-rose-400 hover:border-rose-500/40"
+                  className="p-2 rounded-lg border border-white/10 text-zinc-400 hover:text-rose-400 hover:border-rose-500/30 transition"
                   title="Delete file"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
