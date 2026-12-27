@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 24" width="1200" height="24" fill="none">
+  <rect width="1200" height="24" fill="transparent"/>
+  <line x1="0" y1="12" x2="520" y2="12" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+  <line x1="680" y1="12" x2="1200" y2="12" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+  <!-- Telemetry ticks -->
+  <line x1="538" y1="8" x2="538" y2="16" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+  <line x1="552" y1="10" x2="552" y2="14" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+  <line x1="566" y1="10" x2="566" y2="14" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+  <rect x="578" y="10" width="20" height="4" rx="2" fill="#A855F7"/>
+  <circle cx="606" cy="12" r="2.2" fill="#FFFFFF" fill-opacity="0.35"/>
+  <rect x="614" y="10" width="20" height="4" rx="2" fill="#F5A623"/>
+  <line x1="642" y1="10" x2="642" y2="14" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+  <line x1="656" y1="10" x2="656" y2="14" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+  <line x1="670" y1="8" x2="670" y2="16" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+</svg>

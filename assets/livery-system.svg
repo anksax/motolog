@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" fill="none">
+  <defs>
+    <style>
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .sans { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .disp { font-family: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+      .pulse { animation: pulseDot 2.8s ease-in-out infinite; }
+    </style>
+  </defs>
+
+  <!-- Outer Frame -->
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="18" fill="#090B0F" stroke="#FFFFFF" stroke-opacity="0.1"/>
+  <rect x="0.5" y="0.5" width="1199" height="3" rx="1.5" fill="#A855F7" fill-opacity="0.85"/>
+
+  <!-- Header -->
+  <text x="40" y="48" class="mono" font-size="11" font-weight="600" letter-spacing="2" fill="#8B95A7">TWO-TONE COCKPIT SYSTEM · DYNAMIC PER VEHICLE</text>
+  <text x="40" y="80" class="disp" font-size="26" font-weight="700" fill="#F4F6FA">Global Brand Purple + 5 Signature Liveries</text>
+  <text x="40" y="102" class="sans" font-size="13" fill="#94A3B8">Global controls stay anchored in Brand Purple while every machine carries its own tactile instrument accent.</text>
+
+  <!-- Global Brand Pill -->
+  <rect x="920" y="38" width="240" height="62" rx="12" fill="#11141B" stroke="#A855F7" stroke-opacity="0.45"/>
+  <rect x="920" y="38" width="240" height="3" rx="1.5" fill="#A855F7"/>
+  <circle cx="944" cy="70" r="8" fill="#A855F7"/>
+  <circle cx="944" cy="70" r="12" stroke="#A855F7" stroke-opacity="0.3" stroke-width="1.5" class="pulse"/>
+  <text x="966" y="65" class="mono" font-size="10" font-weight="600" letter-spacing="1.4" fill="#C084FC">FIXED --BRAND</text>
+  <text x="966" y="83" class="disp" font-size="15" font-weight="700" fill="#FFFFFF">Electric Purple  #A855F7</text>
+
+  <!-- Divider -->
+  <line x1="40" y1="126" x2="1160" y2="126" stroke="#FFFFFF" stroke-opacity="0.07"/>
+
+  <!-- Card 1: Signal Amber -->
+  <g transform="translate(40, 148)">
+    <rect width="208" height="136" rx="14" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="208" height="3" rx="1.5" fill="#F5A623"/>
+    <rect x="16" y="20" width="38" height="38" rx="10" fill="#F5A623" fill-opacity="0.14" stroke="#F5A623" stroke-opacity="0.4"/>
+    <circle cx="35" cy="39" r="9" fill="#F5A623"/>
+    <text x="16" y="80" class="disp" font-size="16" font-weight="700" fill="#F8FAFC">Signal Amber</text>
+    <text x="16" y="98" class="mono" font-size="11" fill="#F5A623">#F5A623</text>
+    <rect x="16" y="109" width="176" height="15" rx="4" fill="#0C0F14"/>
+    <text x="24" y="120" class="mono" font-size="9.5" fill="#94A3B8">Himalayan 450 · Default</text>
+  </g>
+
+  <!-- Card 2: Racing Red -->
+  <g transform="translate(268, 148)">
+    <rect width="208" height="136" rx="14" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="208" height="3" rx="1.5" fill="#F04438"/>
+    <rect x="16" y="20" width="38" height="38" rx="10" fill="#F04438" fill-opacity="0.14" stroke="#F04438" stroke-opacity="0.4"/>
+    <circle cx="35" cy="39" r="9" fill="#F04438"/>
+    <text x="16" y="80" class="disp" font-size="16" font-weight="700" fill="#F8FAFC">Racing Red</text>
+    <text x="16" y="98" class="mono" font-size="11" fill="#F04438">#F04438</text>
+    <rect x="16" y="109" width="176" height="15" rx="4" fill="#0C0F14"/>
+    <text x="24" y="120" class="mono" font-size="9.5" fill="#94A3B8">390 Duke · i20 N Line</text>
+  </g>
+
+  <!-- Card 3: British Green -->
+  <g transform="translate(496, 148)">
+    <rect width="208" height="136" rx="14" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="208" height="3" rx="1.5" fill="#34C38F"/>
+    <rect x="16" y="20" width="38" height="38" rx="10" fill="#34C38F" fill-opacity="0.14" stroke="#34C38F" stroke-opacity="0.4"/>
+    <circle cx="35" cy="39" r="9" fill="#34C38F"/>
+    <text x="16" y="80" class="disp" font-size="16" font-weight="700" fill="#F8FAFC">British Green</text>
+    <text x="16" y="98" class="mono" font-size="11" fill="#34C38F">#34C38F</text>
+    <rect x="16" y="109" width="176" height="15" rx="4" fill="#0C0F14"/>
+    <text x="24" y="120" class="mono" font-size="9.5" fill="#94A3B8">Speed 400 · Thar Roxx</text>
+  </g>
+
+  <!-- Card 4: Rally Blue -->
+  <g transform="translate(724, 148)">
+    <rect width="208" height="136" rx="14" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="208" height="3" rx="1.5" fill="#3B9EFF"/>
+    <rect x="16" y="20" width="38" height="38" rx="10" fill="#3B9EFF" fill-opacity="0.14" stroke="#3B9EFF" stroke-opacity="0.4"/>
+    <circle cx="35" cy="39" r="9" fill="#3B9EFF"/>
+    <text x="16" y="80" class="disp" font-size="16" font-weight="700" fill="#F8FAFC">Rally Blue</text>
+    <text x="16" y="98" class="mono" font-size="11" fill="#3B9EFF">#3B9EFF</text>
+    <rect x="16" y="109" width="176" height="15" rx="4" fill="#0C0F14"/>
+    <text x="24" y="120" class="mono" font-size="9.5" fill="#94A3B8">Virtus GT 1.5 TSI DSG</text>
+  </g>
+
+  <!-- Card 5: Titanium -->
+  <g transform="translate(952, 148)">
+    <rect width="208" height="136" rx="14" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="208" height="3" rx="1.5" fill="#CBD5E1"/>
+    <rect x="16" y="20" width="38" height="38" rx="10" fill="#CBD5E1" fill-opacity="0.14" stroke="#CBD5E1" stroke-opacity="0.4"/>
+    <circle cx="35" cy="39" r="9" fill="#CBD5E1"/>
+    <text x="16" y="80" class="disp" font-size="16" font-weight="700" fill="#F8FAFC">Titanium</text>
+    <text x="16" y="98" class="mono" font-size="11" fill="#CBD5E1">#CBD5E1</text>
+    <rect x="16" y="109" width="176" height="15" rx="4" fill="#0C0F14"/>
+    <text x="24" y="120" class="mono" font-size="9.5" fill="#94A3B8">H&apos;ness CB350 · Custom</text>
+  </g>
+</svg>

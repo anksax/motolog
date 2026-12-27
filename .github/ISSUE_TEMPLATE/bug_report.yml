@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a telemetry bug, chart issue, or UI glitch in MotoLog.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping sharpen **MotoLog**. Please include steps to reproduce so we can fix it fast.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Logbook (Fuel / Service / Transport / Ownership)
+        - Analytics & Anomaly Alerts
+        - Vehicle Ownership Passport (PDF)
+        - Document Vault & Reminders
+        - Routes & Live GPS Recorder
+        - Garage, Liveries & Backups
+        - Google Drive Sync
+        - Peers, Accessories & Workshops
+        - Community & News
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to Logbook -> Service
+        2. Add a service log with...
+        3. Observe...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & Device
+      placeholder: Chrome 131 / Windows 11, Safari / iOS 18, PWA installed, etc.

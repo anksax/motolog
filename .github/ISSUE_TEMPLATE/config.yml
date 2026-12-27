@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature Discussions & Ride Logs
+    url: https://github.com/anksax/motolog/issues
+    about: Ask questions, share your garage setup, or suggest new vehicle presets.

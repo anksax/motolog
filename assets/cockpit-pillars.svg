@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" fill="none">
+  <defs>
+    <style>
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .sans { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .disp { font-family: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1199" height="279" rx="18" fill="#090B0F" stroke="#FFFFFF" stroke-opacity="0.1"/>
+  <text x="36" y="38" class="mono" font-size="11" font-weight="700" letter-spacing="2" fill="#8B95A7">6 INTEGRATED WORKSPACES · CMD/CTRL + K COMMAND PALETTE</text>
+
+  <!-- Row 1: Solo Workspace -->
+  <g transform="translate(36, 56)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#F5A623"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#F5A623">01 · WORKSPACE</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">Logbook</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Fuel, service receipts, docs, transport, RTO &amp; Passport PDF</text>
+  </g>
+
+  <g transform="translate(418, 56)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#34C38F"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#34C38F">02 · WORKSPACE</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">Routes &amp; Drives</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Live GPS or Demo Sim recorder, elevation charts &amp; GPX export</text>
+  </g>
+
+  <g transform="translate(800, 56)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#A855F7"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#C084FC">03 · WORKSPACE</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">Garage &amp; Sync</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Bikes + cars fleet, livery picker, JSON backups &amp; Drive sync</text>
+  </g>
+
+  <!-- Row 2: Network -->
+  <g transform="translate(36, 166)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#3B9EFF"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#62B2FF">04 · NETWORK</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">Peers &amp; Parts</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Same-model benchmarks, problem-solving mods &amp; workshops</text>
+  </g>
+
+  <g transform="translate(418, 166)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#C084FC"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#C084FC">05 · NETWORK</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">Community</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Trip logs, economy threads, build posts &amp; local ride meetups</text>
+  </g>
+
+  <g transform="translate(800, 166)">
+    <rect width="364" height="94" rx="12" fill="#11141B" stroke="#FFFFFF" stroke-opacity="0.09"/>
+    <rect width="4" height="94" rx="2" fill="#F04438"/>
+    <text x="20" y="28" class="mono" font-size="9.5" font-weight="700" letter-spacing="1.4" fill="#FF6B60">06 · NETWORK</text>
+    <text x="20" y="51" class="disp" font-size="18" font-weight="700" fill="#FFFFFF">News &amp; Recalls</text>
+    <text x="20" y="72" class="sans" font-size="12" fill="#94A3B8">Favourite sources auto-matched to vehicles in your garage</text>
+  </g>
+</svg>
