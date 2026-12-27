@@ -377,22 +377,15 @@ export function RoutesView({
               onClick={() => setSelectedRoute(route)}
               className="cursor-pointer panel-interactive overflow-hidden group"
             >
-              <div className="relative h-40 bg-[#07090d] p-4 border-b border-white/[0.06] overflow-hidden">
-                <div
-                  className="absolute inset-0 opacity-40"
-                  style={{
-                    backgroundImage: `radial-gradient(circle at 50% 50%, ${activeLivery.hex}14, transparent 70%), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)`,
-                    backgroundSize: "100% 100%, 18px 18px",
-                  }}
-                />
+              <div className="relative h-40 bg-[#080a0f] p-4 border-b border-white/[0.07] overflow-hidden">
                 <div className="h-full w-full transition-transform duration-300 group-hover:scale-[1.02]">
                   <RouteSvg coords={route.pathCoords} color={activeLivery.hex} />
                 </div>
                 <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                  <span className="rounded-full border border-white/15 bg-[#090b10]/85 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-semibold text-zinc-100">
+                  <span className="rounded-full border border-white/15 bg-[#0c0f14] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-100">
                     {route.roadType}
                   </span>
-                  <span className="rounded-full border border-white/10 bg-[#090b10]/80 backdrop-blur-md px-2.5 py-0.5 text-[10px] font-medium text-zinc-400">
+                  <span className="rounded-full border border-white/10 bg-[#0c0f14] px-2.5 py-0.5 text-[10px] font-medium text-zinc-400">
                     {route.difficulty}
                   </span>
                 </div>
@@ -402,7 +395,7 @@ export function RoutesView({
                     toggleRouteSaved(route.id);
                   }}
                   aria-label="Bookmark route"
-                  className="absolute top-3 right-3 rounded-xl border border-white/12 bg-[#090b10]/85 backdrop-blur-md p-2 hover:border-accent-soft transition"
+                  className="absolute top-3 right-3 rounded-xl border border-white/12 bg-[#0c0f14] p-2 hover:border-accent-soft transition"
                 >
                   <Bookmark
                     className={`h-3.5 w-3.5 ${
@@ -452,19 +445,12 @@ export function RoutesView({
           }}
         >
           <div className="w-full max-w-2xl rounded-2xl border border-white/12 bg-[#11151d] shadow-2xl max-h-[90vh] overflow-y-auto animate-modal-in">
-            <div className="relative h-52 bg-[#07090d] p-5 border-b border-white/[0.07]">
-              <div
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage: `radial-gradient(circle at 50% 50%, ${activeLivery.hex}18, transparent 70%), radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)`,
-                  backgroundSize: "100% 100%, 18px 18px",
-                }}
-              />
+            <div className="relative h-52 bg-[#080a0f] p-5 border-b border-white/[0.07]">
               <RouteSvg coords={selectedRoute.pathCoords} color={activeLivery.hex} strokeWidth={2.8} />
               <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
                 <button
                   onClick={() => exportRouteGpx(selectedRoute)}
-                  className="btn-secondary bg-[#11151d]/90 backdrop-blur-md px-3 py-1.5 text-[11px]"
+                  className="btn-secondary bg-[#11151d] px-3 py-1.5 text-[11px]"
                 >
                   <Download className="h-3.5 w-3.5 text-accent" /> GPX
                 </button>
@@ -513,17 +499,11 @@ export function RoutesView({
                     <div className="h-40 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={selectedRoute.telemetry} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
-                          <defs>
-                            <linearGradient id="spdTrace" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor={activeLivery.hex} stopOpacity={0.3} />
-                              <stop offset="95%" stopColor={activeLivery.hex} stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
                           <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="2 4" vertical={false} />
                           <XAxis dataKey="km" stroke="#71717a" fontSize={10} tickFormatter={(v) => `${v}k`} axisLine={false} tickLine={false} />
                           <YAxis stroke="#71717a" fontSize={10} axisLine={false} tickLine={false} />
                           <Tooltip contentStyle={chartTooltipStyle} />
-                          <Area type="monotone" dataKey="speedKmph" name="Speed (km/h)" stroke={activeLivery.hex} strokeWidth={2} fill="url(#spdTrace)" />
+                          <Area type="monotone" dataKey="speedKmph" name="Speed (km/h)" stroke={activeLivery.hex} strokeWidth={2} fill={activeLivery.hex} fillOpacity={0.07} />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -533,17 +513,11 @@ export function RoutesView({
                     <div className="h-40 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={selectedRoute.telemetry} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                          <defs>
-                            <linearGradient id="eleTrace" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.28} />
-                              <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
-                            </linearGradient>
-                          </defs>
                           <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="2 4" vertical={false} />
                           <XAxis dataKey="km" stroke="#71717a" fontSize={10} tickFormatter={(v) => `${v}k`} axisLine={false} tickLine={false} />
                           <YAxis stroke="#71717a" fontSize={10} axisLine={false} tickLine={false} domain={["dataMin - 50", "dataMax + 50"]} />
                           <Tooltip contentStyle={chartTooltipStyle} />
-                          <Area type="monotone" dataKey="elevationM" name="Elevation (m)" stroke="#38bdf8" strokeWidth={2} fill="url(#eleTrace)" />
+                          <Area type="monotone" dataKey="elevationM" name="Elevation (m)" stroke="#38bdf8" strokeWidth={2} fill="#38bdf8" fillOpacity={0.07} />
                         </AreaChart>
                       </ResponsiveContainer>
                     </div>
@@ -646,28 +620,23 @@ function RouteSvg({
   const pts = coords.map(([x, y]) => `${x},${y}`).join(" ");
   const start = coords[0];
   const end = coords[coords.length - 1];
-  const gradId = `rg-${color.replace("#", "")}`;
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full relative z-10 overflow-visible">
       <defs>
-        <filter id={`glow-${gradId}`} x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="1.8" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
+        <pattern id="mapGrid" width="12" height="12" patternUnits="userSpaceOnUse">
+          <path d="M 12 0 L 0 0 0 12" fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="0.4" />
+        </pattern>
       </defs>
+      <rect width="100" height="100" fill="url(#mapGrid)" />
       <polyline
         fill="none"
         stroke={color}
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
-        filter={`url(#glow-${gradId})`}
         points={pts}
       />
-      <circle cx={start[0]} cy={start[1]} r="2.6" fill="#10B981" stroke="#07090d" strokeWidth="1" />
+      <circle cx={start[0]} cy={start[1]} r="2.6" fill="#10B981" stroke="#080a0f" strokeWidth="1" />
       <circle cx={end[0]} cy={end[1]} r="3" fill={color} stroke="#ffffff" strokeWidth="1.1" />
     </svg>
   );

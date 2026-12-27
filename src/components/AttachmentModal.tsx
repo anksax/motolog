@@ -100,9 +100,115 @@ export function AttachmentPicker({
   );
 }
 
+interface MultiAttachmentPickerProps {
+  label?: string;
+  values: Attachment[];
+  onChange: (attachments: Attachment[]) => void;
+}
+
+export function MultiAttachmentPicker({
+  label = "Service Receipts & Bills (JPG, PNG, PDF)",
+  values,
+  onChange,
+}: MultiAttachmentPickerProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const added: Attachment[] = [];
+      for (const file of Array.from(fileList)) {
+        const att = await readFileAsAttachment(file);
+        added.push(att);
+      }
+      onChange([...values, ...added]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to attach file.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label className="spec-label">{label}</label>
+        {values.length > 0 && (
+          <span className="text-[10px] font-semibold text-accent telemetry-num">
+            {values.length} attached
+          </span>
+        )}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*,application/pdf"
+        multiple
+        className="hidden"
+        onChange={(e) => handleFiles(e.target.files)}
+      />
+
+      {values.length > 0 && (
+        <div className="space-y-1.5">
+          {values.map((val, idx) => (
+            <div
+              key={`${val.name}-${idx}`}
+              className="panel-inset px-3 py-2 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-brand shrink-0">
+                  <FileText className="h-3.5 w-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white truncate">{val.name}</div>
+                  <div className="text-[10px] text-zinc-400 telemetry-num">
+                    {formatBytes(val.sizeBytes)} · {val.mimeType === "application/pdf" ? "PDF" : "Image"}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onChange(values.filter((_, i) => i !== idx))}
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                title="Remove receipt"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={busy}
+        className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.05] hover:border-brand-soft px-3 py-2.5 text-xs font-medium text-zinc-300 hover:text-white transition"
+      >
+        {busy ? (
+          <span>Processing receipt…</span>
+        ) : (
+          <>
+            <Upload className="h-3.5 w-3.5 text-brand" />
+            <span>{values.length > 0 ? "Add another receipt photo or PDF" : "Attach receipt photos or PDFs"}</span>
+          </>
+        )}
+      </button>
+      {error && <p className="text-[11px] text-rose-400 mt-1">{error}</p>}
+    </div>
+  );
+}
+
 interface AttachmentViewerModalProps {
   title: string;
   subtitle?: string;
+  ownerName?: string;
+  ownerTag?: string;
   attachment?: Attachment;
   onReplace: (attachment: Attachment | undefined) => void;
   onClose: () => void;
@@ -111,6 +217,8 @@ interface AttachmentViewerModalProps {
 export function AttachmentViewerModal({
   title,
   subtitle,
+  ownerName,
+  ownerTag,
   attachment,
   onReplace,
   onClose,
@@ -141,8 +249,16 @@ export function AttachmentViewerModal({
       <div className="w-full max-w-2xl rounded-2xl border border-white/12 bg-[#11151d] shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-modal-in">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.07]">
           <div className="min-w-0">
-            <div className="spec-label">Stored File</div>
-            <h2 className="font-display text-sm font-bold text-white truncate mt-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="spec-label">Stored Receipt / File</span>
+              {(ownerName || ownerTag) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-brand-soft bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-white">
+                  {ownerName && <span>{ownerName}</span>}
+                  {ownerTag && <span className="font-mono text-brand">{ownerTag}</span>}
+                </span>
+              )}
+            </div>
+            <h2 className="font-display text-sm font-bold text-white truncate mt-1">
               {title}
             </h2>
             {subtitle && (

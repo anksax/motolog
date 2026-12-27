@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  BadgeCheck,
   Bell,
   Bike as BikeIcon,
+  Building2,
   Calendar,
   CalendarPlus,
   Car,
@@ -15,13 +17,18 @@ import {
   FileText,
   Fuel,
   Gauge,
+  GitCommitHorizontal,
   IndianRupee,
   Paperclip,
+  Pencil,
   Plus,
   ShieldCheck,
   Sparkles,
+  Tag,
   Trash2,
   TrendingUp,
+  Truck,
+  Upload,
   Users,
   Wallet,
   Wrench,
@@ -45,14 +52,61 @@ import {
   formatDateDdMm,
   formatInr,
 } from "@/lib/metrics";
-import { Attachment, DocumentCategory, FuelGrade, FuelLog, ServiceCategory } from "@/lib/types";
-import { AttachmentPicker, AttachmentViewerModal } from "./AttachmentModal";
-import { evaluateDocumentExpiry } from "@/lib/files";
+import {
+  Attachment,
+  DocumentCategory,
+  FuelGrade,
+  FuelLog,
+  OwnershipEventType,
+  ServiceCategory,
+  TransportMode,
+  TransportReason,
+} from "@/lib/types";
+import { AttachmentPicker, AttachmentViewerModal, MultiAttachmentPicker } from "./AttachmentModal";
+import {
+  evaluateDocumentExpiry,
+  getServiceReceipts,
+  isAuthorizedGarage,
+  readFileAsAttachment,
+} from "@/lib/files";
 import { exportCalendarIcs, exportFuelCsv, exportServiceCsv } from "@/lib/export";
 import { detectVehicleAnomalies } from "@/lib/intelligence";
 import { openVehiclePassport } from "@/lib/passport";
 import { AnalyticsView } from "./AnalyticsView";
+import { ProfileEditModal } from "./ProfileCard";
 import { chartTooltipStyle, Field, inputCls, Modal, StatusPill } from "./ui";
+
+const OWNERSHIP_EVENT_TYPES: OwnershipEventType[] = [
+  "Owner Change",
+  "RC Update",
+  "Hypothecation Removal",
+  "Hypothecation Addition",
+  "State Re-registration / NOC",
+  "Number Plate Change",
+  "Color / Mod Endorsement",
+  "Fitness Renewal",
+  "Other",
+];
+
+const TRANSPORT_REASONS: TransportReason[] = [
+  "Relocation",
+  "Touring Ship-Out",
+  "Breakdown / Tow",
+  "Dealer / Service Transfer",
+  "Track Day",
+  "Purchase Delivery",
+  "Storage",
+  "Other",
+];
+
+const TRANSPORT_MODES: TransportMode[] = [
+  "Enclosed Truck",
+  "Flatbed",
+  "Train",
+  "Open Carrier",
+  "Tow Truck",
+  "Other",
+];
 
 const FUEL_GRADES: FuelGrade[] = ["Regular", "XP95", "Power95", "V-Power", "Speed97", "Diesel", "E20"];
 
@@ -94,6 +148,8 @@ export function TrackerView({
     deleteFuelLog,
     addServiceLog,
     updateServiceReceipt,
+    addServiceReceipt,
+    replaceServiceReceiptAt,
     deleteServiceLog,
     addReminder,
     completeReminder,
@@ -101,18 +157,45 @@ export function TrackerView({
     addDocument,
     updateDocumentAttachment,
     deleteDocument,
+    addTransportLog,
+    updateTransportReceipt,
+    deleteTransportLog,
+    addOwnershipEvent,
+    updateOwnershipAttachment,
+    deleteOwnershipEvent,
+    updateUserProfile,
   } = useApp();
 
   const isSolo = state.personalMode;
   const [subTab, setSubTab] = useState<SubTab>("overview");
   const effectiveSubTab: SubTab = isSolo && subTab === "compare" ? "overview" : subTab;
-  const [modal, setModal] = useState<"fuel" | "service" | "reminder" | "document" | null>(null);
+  const [modal, setModal] = useState<"fuel" | "service" | "reminder" | "document" | "transport" | "ownership" | "profile" | null>(null);
   const [viewer, setViewer] = useState<{
-    kind: "fuel" | "service" | "document";
+    kind: "fuel" | "service" | "document" | "transport" | "ownership";
     id: string;
+    receiptIndex?: number;
     title: string;
     subtitle?: string;
   } | null>(null);
+  const serviceFileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadTargetSrvId, setUploadTargetSrvId] = useState<string | null>(null);
+  const [srvUploadError, setSrvUploadError] = useState<string | null>(null);
+
+  async function handleQuickServiceReceiptUpload(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0 || !uploadTargetSrvId) return;
+    setSrvUploadError(null);
+    try {
+      for (const file of Array.from(fileList)) {
+        const att = await readFileAsAttachment(file);
+        addServiceReceipt(uploadTargetSrvId, att);
+      }
+    } catch (err) {
+      setSrvUploadError(err instanceof Error ? err.message : "Could not attach receipt.");
+    } finally {
+      setUploadTargetSrvId(null);
+      if (serviceFileInputRef.current) serviceFileInputRef.current.value = "";
+    }
+  }
 
   const bikeFuelLogs = useMemo(
     () => state.fuelLogs.filter((l) => l.bikeId === activeBike.id),
@@ -140,6 +223,24 @@ export function TrackerView({
         .sort((a, b) => b.date.localeCompare(a.date)),
     [state.expenses, activeBike.id]
   );
+  const bikeTransports = useMemo(
+    () =>
+      state.transportLogs
+        .filter((t) => t.bikeId === activeBike.id)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [state.transportLogs, activeBike.id]
+  );
+  const bikeOwnershipEvents = useMemo(
+    () =>
+      state.ownershipEvents
+        .filter((o) => o.bikeId === activeBike.id)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [state.ownershipEvents, activeBike.id]
+  );
+  const ownerOrdinal = useMemo(() => {
+    const n = bikeOwnershipEvents.filter((o) => o.type === "Owner Change").length + 1;
+    return n === 1 ? "1st Owner" : n === 2 ? "2nd Owner" : n === 3 ? "3rd Owner" : `${n}th Owner`;
+  }, [bikeOwnershipEvents]);
   const extraSpend = useMemo(
     () => bikeExpenses.reduce((a, b) => a + b.amount, 0),
     [bikeExpenses]
@@ -273,10 +374,100 @@ export function TrackerView({
   const [sTitle, setSTitle] = useState("");
   const [sCategory, setSCategory] = useState<ServiceCategory>("Periodic Service");
   const [sWorkshop, setSWorkshop] = useState("Authorized Service Center");
+  const [sIsAuthorized, setSIsAuthorized] = useState(true);
   const [sParts, setSParts] = useState("1800");
   const [sLabor, setSLabor] = useState("600");
   const [sNotes, setSNotes] = useState("");
-  const [sReceipt, setSReceipt] = useState<Attachment | undefined>(undefined);
+  const [sReceipts, setSReceipts] = useState<Attachment[]>([]);
+
+  // Transport form state
+  const [tDate, setTDate] = useState(new Date().toISOString().slice(0, 10));
+  const [tFrom, setTFrom] = useState("");
+  const [tTo, setTTo] = useState("");
+  const [tCarrier, setTCarrier] = useState("");
+  const [tMode, setTMode] = useState<TransportMode>("Enclosed Truck");
+  const [tReason, setTReason] = useState<TransportReason>("Relocation");
+  const [tReasonDetails, setTReasonDetails] = useState("");
+  const [tOdo, setTOdo] = useState("");
+  const [tCost, setTCost] = useState("");
+  const [tReceipt, setTReceipt] = useState<Attachment | undefined>(undefined);
+
+  function handleAddTransport(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tFrom.trim() || !tTo.trim()) return;
+    addTransportLog({
+      bikeId: activeBike.id,
+      date: tDate,
+      fromLocation: tFrom.trim(),
+      toLocation: tTo.trim(),
+      carrier: tCarrier.trim() || undefined,
+      mode: tMode,
+      reason: tReason,
+      reasonDetails: tReasonDetails.trim() || undefined,
+      odometerKm: tOdo ? Number(tOdo) : undefined,
+      costInr: tCost !== "" ? Number(tCost) : undefined,
+      receipt: tReceipt,
+    });
+    setTFrom("");
+    setTTo("");
+    setTCarrier("");
+    setTReasonDetails("");
+    setTOdo("");
+    setTCost("");
+    setTReceipt(undefined);
+    setModal(null);
+  }
+
+  // Ownership / RTO Event form state
+  const [oDate, setODate] = useState(new Date().toISOString().slice(0, 10));
+  const [oType, setOType] = useState<OwnershipEventType>("RC Update");
+  const [oTitle, setOTitle] = useState("");
+  const [oPrev, setOPrev] = useState("");
+  const [oNew, setONew] = useState("");
+  const [oRto, setORto] = useState("");
+  const [oRef, setORef] = useState("");
+  const [oOdo, setOOdo] = useState("");
+  const [oFee, setOFee] = useState("");
+  const [oNotes, setONotes] = useState("");
+  const [oSyncReg, setOSyncReg] = useState(false);
+  const [oAttachment, setOAttachment] = useState<Attachment | undefined>(undefined);
+
+  function handleAddOwnership(e: React.FormEvent) {
+    e.preventDefault();
+    if (!oNew.trim()) return;
+    const isRegUpdate =
+      oType === "RC Update" ||
+      oType === "State Re-registration / NOC" ||
+      oType === "Number Plate Change";
+    addOwnershipEvent(
+      {
+        bikeId: activeBike.id,
+        date: oDate,
+        type: oType,
+        title: oTitle.trim() || oType,
+        previousValue: oPrev.trim() || undefined,
+        newValue: oNew.trim(),
+        rtoOrCity: oRto.trim() || undefined,
+        referenceNo: oRef.trim().toUpperCase() || undefined,
+        odometerKm: oOdo ? Number(oOdo) : undefined,
+        feeInr: oFee !== "" ? Number(oFee) : undefined,
+        notes: oNotes.trim() || undefined,
+        attachment: oAttachment,
+      },
+      { updateRegNo: isRegUpdate && oSyncReg ? oNew.trim() : undefined }
+    );
+    setOTitle("");
+    setOPrev("");
+    setONew("");
+    setORto("");
+    setORef("");
+    setOOdo("");
+    setOFee("");
+    setONotes("");
+    setOSyncReg(false);
+    setOAttachment(undefined);
+    setModal(null);
+  }
 
   // Document form state
   const [dCategory, setDCategory] = useState<DocumentCategory>("Insurance");
@@ -359,16 +550,17 @@ export function TrackerView({
       odometerKm: Number(sOdo) || activeBike.currentOdometerKm,
       category: sCategory,
       title: sTitle.trim() || sCategory,
-      workshop: sWorkshop.trim() || "Workshop",
+      workshop: sWorkshop.trim() || (sIsAuthorized ? "Authorized Service Center" : "Workshop"),
+      isAuthorizedWorkshop: sIsAuthorized,
       partsCost,
       laborCost,
       totalCost: partsCost + laborCost,
       notes: sNotes.trim() || undefined,
-      receipt: sReceipt,
+      receipts: sReceipts.length > 0 ? sReceipts : undefined,
     });
     setSTitle("");
     setSNotes("");
-    setSReceipt(undefined);
+    setSReceipts([]);
     setModal(null);
   }
 
@@ -420,10 +612,19 @@ export function TrackerView({
       return state.fuelLogs.find((l) => l.id === viewer.id)?.receipt;
     }
     if (viewer.kind === "service") {
-      return state.serviceLogs.find((l) => l.id === viewer.id)?.receipt;
+      const srv = state.serviceLogs.find((l) => l.id === viewer.id);
+      if (!srv) return undefined;
+      const list = getServiceReceipts(srv);
+      return list[viewer.receiptIndex ?? 0];
+    }
+    if (viewer.kind === "transport") {
+      return state.transportLogs.find((t) => t.id === viewer.id)?.receipt;
+    }
+    if (viewer.kind === "ownership") {
+      return state.ownershipEvents.find((o) => o.id === viewer.id)?.attachment;
     }
     return state.documents.find((d) => d.id === viewer.id)?.attachment;
-  }, [viewer, state.fuelLogs, state.serviceLogs, state.documents]);
+  }, [viewer, state.fuelLogs, state.serviceLogs, state.documents, state.transportLogs, state.ownershipEvents]);
 
   const chartData = fuelStats.points.map((p) => ({
     label: formatDateDdMm(p.date),
@@ -452,18 +653,46 @@ export function TrackerView({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Centered Top Segmented Bar: Overview / Fuel Log / Service / Analytics / Docs / Peer Data */}
+      <div className="flex justify-center">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-white/[0.09] bg-[#0c0f14] p-1 max-w-full">
+          {tabs.map((tab) => {
+            const isActive = effectiveSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setSubTab(tab.id)}
+                className={`shrink-0 flex items-center gap-2 rounded-lg px-3.5 sm:px-4 py-2 text-xs font-semibold transition-colors ${
+                  isActive
+                    ? "bg-brand text-brand-ink"
+                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                }`}
+              >
+                {tab.label}
+                {tab.badge && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none telemetry-num ${
+                      isActive
+                        ? "bg-black/25 text-white"
+                        : "bg-brand-soft text-brand"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Hero Vehicle Telemetry Banner */}
       <section className="panel-hero p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
             <div
-              className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-white/15 shrink-0"
-              style={{
-                background: `linear-gradient(135deg, ${activeLivery.hex}28, ${activeLivery.hex}08)`,
-                boxShadow: `0 12px 32px -12px ${activeLivery.hex}55`,
-                color: activeLivery.hex,
-              }}
+              className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-xl border border-accent-soft bg-accent-soft shrink-0 text-accent"
             >
               <VehicleIcon className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={1.9} />
             </div>
@@ -474,6 +703,17 @@ export function TrackerView({
                   {activeBike.brand} · {activeBike.year}
                 </span>
                 <span className="reg-plate">{activeBike.registrationNo}</span>
+                <StatusPill tone="good">{ownerOrdinal}</StatusPill>
+                <button
+                  onClick={() => setModal("profile")}
+                  title="Edit owner profile & overview tag"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-soft bg-brand-soft px-2.5 py-0.5 text-[10px] font-semibold text-white hover:opacity-90 transition"
+                >
+                  <Tag className="h-2.5 w-2.5 text-brand" />
+                  <span>{state.userProfile.overviewTag || "Owner"}</span>
+                  <span className="font-mono text-brand">{state.userProfile.nametag}</span>
+                  <Pencil className="h-2.5 w-2.5 text-zinc-400" />
+                </button>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1.5 leading-tight">
                 {activeBike.model}
@@ -521,6 +761,9 @@ export function TrackerView({
                   fuelLogs: bikeFuelLogs,
                   serviceLogs: bikeServiceLogs,
                   documents: bikeDocuments,
+                  transportLogs: bikeTransports,
+                  ownershipEvents: bikeOwnershipEvents,
+                  ownerProfile: state.userProfile,
                 })
               }
               className="btn-secondary px-3.5 py-2.5"
@@ -607,31 +850,6 @@ export function TrackerView({
           }
         />
       </section>
-
-      {/* Segmented Pill Sub-Tabs (Fixed Purple global UI control) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1.5 w-fit max-w-full">
-        {tabs.map((tab) => {
-          const isActive = effectiveSubTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setSubTab(tab.id)}
-              className={`shrink-0 flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-150 ${
-                isActive
-                  ? "bg-brand-soft text-white border border-brand-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "text-zinc-400 border border-transparent hover:text-zinc-100 hover:bg-white/[0.04]"
-              }`}
-            >
-              {tab.label}
-              {tab.badge && (
-                <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-bold text-brand-ink leading-none telemetry-num">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
 
       {/* OVERVIEW */}
       {effectiveSubTab === "overview" && (
@@ -754,12 +972,6 @@ export function TrackerView({
                 <div className="h-60 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="econFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={activeLivery.hex} stopOpacity={0.32} />
-                          <stop offset="100%" stopColor={activeLivery.hex} stopOpacity={0.01} />
-                        </linearGradient>
-                      </defs>
                       <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 5" vertical={false} />
                       <XAxis
                         dataKey="label"
@@ -792,8 +1004,8 @@ export function TrackerView({
                         dataKey="mileage"
                         stroke={activeLivery.hex}
                         strokeWidth={2.5}
-                        fillOpacity={1}
-                        fill="url(#econFill)"
+                        fill={activeLivery.hex}
+                        fillOpacity={0.07}
                         dot={{ r: 3.5, fill: "#0d1016", stroke: activeLivery.hex, strokeWidth: 2 }}
                         activeDot={{ r: 5.5, fill: activeLivery.hex, stroke: "#fff", strokeWidth: 2 }}
                       />
@@ -869,12 +1081,8 @@ export function TrackerView({
             </div>
 
             {!isSolo && (
-              <div className="lg:col-span-5 panel p-5 flex flex-col justify-between relative overflow-hidden">
-                <div
-                  className="absolute -top-20 -right-20 h-44 w-44 rounded-full blur-3xl opacity-25 pointer-events-none"
-                  style={{ backgroundColor: "var(--brand)" }}
-                />
-                <div className="relative">
+              <div className="lg:col-span-5 panel p-5 flex flex-col justify-between border-t-2 border-t-[#a855f7]">
+                <div>
                   <div className="flex items-center justify-between">
                     <span className="spec-label flex items-center gap-1.5">
                       <Sparkles className="h-3.5 w-3.5 text-brand" />
@@ -1056,7 +1264,8 @@ export function TrackerView({
 
       {/* SERVICE & ALERTS */}
       {effectiveSubTab === "service" && (
-        <div className="grid gap-4 lg:grid-cols-2 animate-view-in">
+        <div className="space-y-4 animate-view-in">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="panel p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -1181,65 +1390,243 @@ export function TrackerView({
                 </button>
               </div>
             </div>
+            <input
+              ref={serviceFileInputRef}
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              className="hidden"
+              onChange={(e) => handleQuickServiceReceiptUpload(e.target.files)}
+            />
+            {srvUploadError && (
+              <p className="text-[11px] text-rose-400 mb-3">{srvUploadError}</p>
+            )}
             <div className="space-y-3">
-              {bikeServiceLogs.map((srv) => (
-                <div key={srv.id} className="panel-inset p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white">{srv.title}</div>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-1 telemetry-num">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" /> {formatDateDdMm(srv.date, true)}
-                        </span>
-                        <span>· {srv.odometerKm.toLocaleString("en-IN")} km</span>
-                        <span>· {srv.workshop}</span>
+              {bikeServiceLogs.map((srv) => {
+                const receipts = getServiceReceipts(srv);
+                const authorized = isAuthorizedGarage(srv);
+                return (
+                  <div key={srv.id} className="panel-inset p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-white">{srv.title}</div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-1 telemetry-num">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3 w-3" /> {formatDateDdMm(srv.date, true)}
+                          </span>
+                          <span>· {srv.odometerKm.toLocaleString("en-IN")} km</span>
+                          <span>· {srv.category}</span>
+                        </div>
                       </div>
-                      {srv.notes && (
-                        <p className="text-xs text-zinc-400 mt-2 leading-relaxed">{srv.notes}</p>
-                      )}
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold text-white telemetry-num">
+                          {formatInr(srv.totalCost)}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 telemetry-num mt-0.5">
+                          P {formatInr(srv.partsCost)} / L {formatInr(srv.laborCost)}
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-white telemetry-num">
-                        {formatInr(srv.totalCost)}
+
+                    {/* Prominent Authorized Garage / Workshop Banner */}
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                        authorized
+                          ? "border-emerald-500/30 bg-emerald-500/10"
+                          : "border-white/10 bg-white/[0.03]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {authorized ? (
+                          <BadgeCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Building2 className="h-4 w-4 text-zinc-400 shrink-0" />
+                        )}
+                        <span className="text-xs font-bold text-white truncate">
+                          {srv.workshop}
+                        </span>
                       </div>
-                      <div className="text-[10px] text-zinc-500 telemetry-num mt-0.5">
-                        P {formatInr(srv.partsCost)} / L {formatInr(srv.laborCost)}
-                      </div>
-                      <div className="mt-2 flex items-center justify-end gap-1.5">
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                          authorized ? "text-emerald-300" : "text-zinc-400"
+                        }`}
+                      >
+                        {authorized ? "Authorized Garage" : "Independent / DIY"}
+                      </span>
+                    </div>
+
+                    {srv.notes && (
+                      <p className="text-xs text-zinc-300 leading-relaxed">{srv.notes}</p>
+                    )}
+
+                    {/* Dedicated Service Receipts Strip */}
+                    <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        {receipts.map((rec, idx) => (
+                          <button
+                            key={`${rec.name}-${idx}`}
+                            onClick={() =>
+                              setViewer({
+                                kind: "service",
+                                id: srv.id,
+                                receiptIndex: idx,
+                                title: `${srv.title} — Receipt #${idx + 1}`,
+                                subtitle: `${srv.workshop} · ${formatDateDdMm(srv.date, true)} · ${rec.name}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-accent-soft bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-accent hover:opacity-90 transition max-w-[190px]"
+                            title={`View ${rec.name}`}
+                          >
+                            <Paperclip className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              Receipt {idx + 1}: {rec.name}
+                            </span>
+                          </button>
+                        ))}
+
                         <button
-                          onClick={() =>
-                            setViewer({
-                              kind: "service",
-                              id: srv.id,
-                              title: srv.title,
-                              subtitle: `${formatDateDdMm(srv.date, true)} · ${srv.odometerKm.toLocaleString("en-IN")} km · ${formatInr(srv.totalCost)}`,
-                            })
-                          }
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition ${
-                            srv.receipt
-                              ? "border-accent-soft bg-accent-soft text-accent"
-                              : "border-white/10 text-zinc-400 hover:text-white"
-                          }`}
+                          onClick={() => {
+                            setUploadTargetSrvId(srv.id);
+                            serviceFileInputRef.current?.click();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-white/20 bg-white/[0.03] hover:bg-white/[0.08] hover:border-brand-soft px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:text-white transition"
                         >
-                          <Paperclip className="h-3 w-3" />
-                          {srv.receipt ? "Bill" : "Attach"}
-                        </button>
-                        <button
-                          onClick={() => deleteServiceLog(srv.id)}
-                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Upload className="h-3 w-3 text-brand" />
+                          {receipts.length > 0 ? "Add Receipt" : "Add Receipt"}
                         </button>
                       </div>
+
+                      <button
+                        onClick={() => deleteServiceLog(srv.id)}
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
+                        title="Delete service record"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
               {bikeServiceLogs.length === 0 && (
                 <p className="text-xs text-zinc-500 py-8 text-center">No service work logged yet.</p>
               )}
             </div>
           </div>
+        </div>
+
+        {/* Transport & Relocation History */}
+        <div className="panel p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <div className="spec-label">Relocation &amp; Tow Log</div>
+              <h2 className="font-display text-base font-bold text-white mt-0.5 flex items-center gap-2">
+                <Truck className="h-4 w-4 text-accent" />
+                Transport History
+                {bikeTransports.length > 0 && (
+                  <span className="text-xs font-normal text-zinc-400 telemetry-num">
+                    ({bikeTransports.length})
+                  </span>
+                )}
+              </h2>
+            </div>
+            <button
+              onClick={() => {
+                setTOdo(String(activeBike.currentOdometerKm));
+                setModal("transport");
+              }}
+              className="btn-secondary px-3 py-1.5 text-[11px]"
+            >
+              <Plus className="h-3.5 w-3.5 text-brand" /> Log Transport
+            </button>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {bikeTransports.map((tr) => (
+              <div key={tr.id} className="panel-inset p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white">
+                      {tr.fromLocation} <span className="text-zinc-500">→</span> {tr.toLocation}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-1 telemetry-num">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" /> {formatDateDdMm(tr.date, true)}
+                      </span>
+                      <span>· {tr.mode}</span>
+                      {tr.odometerKm ? <span>· {tr.odometerKm.toLocaleString("en-IN")} km</span> : null}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-bold text-white telemetry-num">
+                      {tr.costInr !== undefined
+                        ? tr.costInr === 0
+                          ? "Free / RSA"
+                          : formatInr(tr.costInr)
+                        : "—"}
+                    </div>
+                    {tr.carrier && (
+                      <div className="text-[10px] text-zinc-400 mt-0.5 truncate max-w-[140px]">
+                        {tr.carrier}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Reasoning Callout */}
+                <div
+                  className={`rounded-lg border px-3 py-2.5 space-y-1 ${
+                    tr.reason === "Breakdown / Tow"
+                      ? "border-amber-500/30 bg-amber-500/10"
+                      : "border-white/10 bg-white/[0.03]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="spec-label text-zinc-300">Reasoning for Transport</span>
+                    <StatusPill tone={tr.reason === "Breakdown / Tow" ? "warn" : "brand"}>
+                      {tr.reason}
+                    </StatusPill>
+                  </div>
+                  <p className="text-xs text-zinc-200 leading-relaxed">
+                    {tr.reasonDetails || "No additional details recorded."}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    onClick={() =>
+                      setViewer({
+                        kind: "transport",
+                        id: tr.id,
+                        title: `Transport Receipt · ${tr.fromLocation} → ${tr.toLocation}`,
+                        subtitle: `${formatDateDdMm(tr.date, true)} · ${tr.reason}${tr.carrier ? ` · ${tr.carrier}` : ""}`,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      tr.receipt
+                        ? "border-accent-soft bg-accent-soft text-accent"
+                        : "border-white/10 text-zinc-300 hover:text-white hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <Paperclip className="h-3 w-3" />
+                    {tr.receipt ? "View LR / Receipt" : "Add LR / Receipt"}
+                  </button>
+                  <button
+                    onClick={() => deleteTransportLog(tr.id)}
+                    className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                    title="Delete transport log"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {bikeTransports.length === 0 && (
+              <p className="md:col-span-2 text-xs text-zinc-500 py-6 text-center">
+                No transport or relocation records logged for {activeBike.model}. Use this to document towing, shipping, or relocation with clear reasoning.
+              </p>
+            )}
+          </div>
+        </div>
         </div>
       )}
 
@@ -1274,23 +1661,25 @@ export function TrackerView({
 
           <div className="grid gap-4 md:grid-cols-2">
             {evaluatedDocs.map(({ doc, expiry }) => {
-              const catGradient =
+              const catDot =
                 doc.category === "Insurance"
-                  ? "from-emerald-500/12 via-transparent to-transparent"
+                  ? "bg-emerald-400"
                   : doc.category === "RC"
-                  ? "from-sky-500/12 via-transparent to-transparent"
+                  ? "bg-sky-400"
                   : doc.category === "PUC"
-                  ? "from-amber-500/12 via-transparent to-transparent"
-                  : "from-violet-500/10 via-transparent to-transparent";
+                  ? "bg-amber-400"
+                  : doc.category === "Warranty"
+                  ? "bg-purple-400"
+                  : "bg-zinc-400";
               return (
                 <div
                   key={doc.id}
-                  className={`panel-interactive bg-gradient-to-br ${catGradient} p-5 flex flex-col justify-between`}
+                  className="panel-interactive p-5 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-start gap-3 min-w-0">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] shrink-0">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#0c0f14] shrink-0">
                           {doc.category === "Insurance" ? (
                             <ShieldCheck className="h-5 w-5 text-emerald-400" />
                           ) : (
@@ -1298,7 +1687,10 @@ export function TrackerView({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="spec-label">{doc.category}</div>
+                          <div className="spec-label inline-flex items-center gap-1.5">
+                            <span className={`h-1.5 w-1.5 rounded-full ${catDot}`} />
+                            {doc.category}
+                          </div>
                           <h3 className="font-display text-sm font-bold text-white truncate mt-0.5">
                             {doc.title}
                           </h3>
@@ -1390,6 +1782,116 @@ export function TrackerView({
                 No documents saved for {activeBike.model}. Add Insurance, RC, or PUC above.
               </div>
             )}
+          </div>
+
+          {/* Ownership Chain & RTO History */}
+          <div className="panel p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <div className="spec-label">Title, Transfer &amp; RTO Log</div>
+                <h2 className="font-display text-base font-bold text-white mt-0.5 flex items-center gap-2">
+                  <GitCommitHorizontal className="h-4 w-4 text-brand" />
+                  Ownership &amp; RC Changes
+                  <StatusPill tone="good">{ownerOrdinal}</StatusPill>
+                </h2>
+              </div>
+              <button
+                onClick={() => {
+                  setOOdo(String(activeBike.currentOdometerKm));
+                  setModal("ownership");
+                }}
+                className="btn-brand px-3.5 py-2 text-[11px]"
+              >
+                <Plus className="h-3.5 w-3.5" /> Log Change
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {bikeOwnershipEvents.map((ev) => (
+                <div key={ev.id} className="panel-inset p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill
+                          tone={
+                            ev.type === "Owner Change"
+                              ? "warn"
+                              : ev.type === "Hypothecation Removal"
+                              ? "good"
+                              : "brand"
+                          }
+                        >
+                          {ev.type}
+                        </StatusPill>
+                        <span className="text-sm font-bold text-white">{ev.title}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400 mt-1 telemetry-num">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" /> {formatDateDdMm(ev.date, true)}
+                        </span>
+                        {ev.rtoOrCity && <span>· {ev.rtoOrCity}</span>}
+                        {ev.referenceNo && <span>· Ref {ev.referenceNo}</span>}
+                        {ev.odometerKm ? <span>· {ev.odometerKm.toLocaleString("en-IN")} km</span> : null}
+                      </div>
+                    </div>
+                    {ev.feeInr !== undefined && ev.feeInr > 0 && (
+                      <div className="text-sm font-bold text-white telemetry-num shrink-0">
+                        {formatInr(ev.feeInr)}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* GitHub-style Old -> New diff block */}
+                  <div className="rounded-lg border border-white/[0.08] overflow-hidden font-mono text-[11px]">
+                    {ev.previousValue && (
+                      <div className="px-3 py-1.5 bg-rose-500/10 text-rose-300 flex items-start gap-2">
+                        <span className="font-bold select-none">−</span>
+                        <span>{ev.previousValue}</span>
+                      </div>
+                    )}
+                    <div className="px-3 py-1.5 bg-emerald-500/10 text-emerald-300 flex items-start gap-2 border-t border-white/[0.05]">
+                      <span className="font-bold select-none">+</span>
+                      <span>{ev.newValue}</span>
+                    </div>
+                  </div>
+
+                  {ev.notes && <p className="text-xs text-zinc-400 leading-relaxed">{ev.notes}</p>}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      onClick={() =>
+                        setViewer({
+                          kind: "ownership",
+                          id: ev.id,
+                          title: `${ev.type} · ${ev.title}`,
+                          subtitle: `${formatDateDdMm(ev.date, true)}${ev.rtoOrCity ? ` · ${ev.rtoOrCity}` : ""}${ev.referenceNo ? ` · Ref ${ev.referenceNo}` : ""}`,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        ev.attachment
+                          ? "border-accent-soft bg-accent-soft text-accent"
+                          : "border-white/10 text-zinc-300 hover:text-white hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <Paperclip className="h-3 w-3" />
+                      {ev.attachment ? "View Proof" : "Attach Proof / Form"}
+                    </button>
+                    <button
+                      onClick={() => deleteOwnershipEvent(ev.id)}
+                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                      title="Delete ownership event"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {bikeOwnershipEvents.length === 0 && (
+                <p className="text-xs text-zinc-500 py-6 text-center">
+                  No ownership or RC changes logged yet. Record owner transfers, smart card updates, hypothecation removals, NOC, or plate changes.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1583,6 +2085,43 @@ export function TrackerView({
             <Field label="Work Order Title">
               <input type="text" value={sTitle} onChange={(e) => setSTitle(e.target.value)} placeholder="e.g. 15,000 km Annual Service" required className={inputCls} />
             </Field>
+            <div className="space-y-2 panel-inset p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="spec-label text-white">Garage / Service Center</label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSIsAuthorized(true)}
+                    className={`rounded-md px-2 py-1 text-[10px] font-bold transition ${
+                      sIsAuthorized
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                        : "text-zinc-400 border border-transparent hover:text-white"
+                    }`}
+                  >
+                    Authorized
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSIsAuthorized(false)}
+                    className={`rounded-md px-2 py-1 text-[10px] font-bold transition ${
+                      !sIsAuthorized
+                        ? "bg-white/10 text-white border border-white/20"
+                        : "text-zinc-400 border border-transparent hover:text-white"
+                    }`}
+                  >
+                    Independent
+                  </button>
+                </div>
+              </div>
+              <input
+                type="text"
+                value={sWorkshop}
+                onChange={(e) => setSWorkshop(e.target.value)}
+                placeholder={sIsAuthorized ? "e.g. RE Company Service, BTM" : "e.g. Torque Garage, Indiranagar"}
+                className={inputCls}
+                required
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Category">
                 <select value={sCategory} onChange={(e) => setSCategory(e.target.value as ServiceCategory)} className={inputCls}>
@@ -1595,29 +2134,24 @@ export function TrackerView({
                 <input type="number" value={sOdo} onChange={(e) => setSOdo(e.target.value)} required className={`${inputCls} telemetry-num`} />
               </Field>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <Field label="Parts (₹)">
                 <input type="number" value={sParts} onChange={(e) => setSParts(e.target.value)} className={`${inputCls} telemetry-num`} />
               </Field>
               <Field label="Labor (₹)">
                 <input type="number" value={sLabor} onChange={(e) => setSLabor(e.target.value)} className={`${inputCls} telemetry-num`} />
               </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
               <Field label="Date">
                 <input type="date" value={sDate} onChange={(e) => setSDate(e.target.value)} required className={inputCls} />
               </Field>
-              <Field label="Workshop">
-                <input type="text" value={sWorkshop} onChange={(e) => setSWorkshop(e.target.value)} className={inputCls} />
-              </Field>
             </div>
-            <Field label="Notes" hint="Optional">
-              <input type="text" value={sNotes} onChange={(e) => setSNotes(e.target.value)} placeholder="Oil grade, parts replaced" className={inputCls} />
+            <Field label="Items Changed / Notes" hint="Comma-separated for PDF">
+              <input type="text" value={sNotes} onChange={(e) => setSNotes(e.target.value)} placeholder="Oil filter, crush washer, chain slack adjusted" className={inputCls} />
             </Field>
-            <AttachmentPicker
-              label="Service Bill / Invoice"
-              value={sReceipt}
-              onChange={setSReceipt}
+            <MultiAttachmentPicker
+              label="Service Receipts & Bills"
+              values={sReceipts}
+              onChange={setSReceipts}
             />
             <button type="submit" className="btn-primary w-full py-3 mt-1">
               Save Work Order ({formatInr((Number(sParts) || 0) + (Number(sLabor) || 0))})
@@ -1656,6 +2190,175 @@ export function TrackerView({
             </Field>
             <button type="submit" className="btn-primary w-full py-3 mt-1">
               Create Interval Alert
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {modal === "transport" && (
+        <Modal
+          title="Log Vehicle Transport"
+          subtitle="Record shipping, relocation, or towing with reasoning"
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddTransport} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="From Location">
+                <input type="text" required value={tFrom} onChange={(e) => setTFrom(e.target.value)} placeholder="Bengaluru, KA" className={inputCls} />
+              </Field>
+              <Field label="To Location">
+                <input type="text" required value={tTo} onChange={(e) => setTTo(e.target.value)} placeholder="Leh, Ladakh" className={inputCls} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Reason for Transport">
+                <select value={tReason} onChange={(e) => setTReason(e.target.value as TransportReason)} className={inputCls}>
+                  {TRANSPORT_REASONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Transport Mode">
+                <select value={tMode} onChange={(e) => setTMode(e.target.value as TransportMode)} className={inputCls}>
+                  {TRANSPORT_MODES.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field label="Detailed Reasoning" hint="Shown in Passport PDF">
+              <textarea
+                rows={3}
+                required
+                value={tReasonDetails}
+                onChange={(e) => setTReasonDetails(e.target.value)}
+                placeholder="Explain why the vehicle was transported (e.g. shipped ahead of tour, job relocation, towed due to puncture...)"
+                className={inputCls}
+              />
+            </Field>
+            <Field label="Carrier / Transporter" hint="Optional">
+              <input type="text" value={tCarrier} onChange={(e) => setTCarrier(e.target.value)} placeholder="e.g. Gati, RSA Flatbed, Indian Railways" className={inputCls} />
+            </Field>
+            <div className="grid grid-cols-3 gap-2.5">
+              <Field label="Date">
+                <input type="date" value={tDate} onChange={(e) => setTDate(e.target.value)} required className={inputCls} />
+              </Field>
+              <Field label="Odometer (km)">
+                <input type="number" value={tOdo} onChange={(e) => setTOdo(e.target.value)} className={`${inputCls} telemetry-num`} />
+              </Field>
+              <Field label="Cost (₹)">
+                <input type="number" value={tCost} onChange={(e) => setTCost(e.target.value)} placeholder="0" className={`${inputCls} telemetry-num`} />
+              </Field>
+            </div>
+            <AttachmentPicker
+              label="LR Copy / Transport Receipt (optional)"
+              value={tReceipt}
+              onChange={setTReceipt}
+            />
+            <button type="submit" className="btn-brand w-full py-3 mt-1">
+              Save Transport Record
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {modal === "ownership" && (
+        <Modal
+          title="Log Ownership / RC Change"
+          subtitle="Owner transfer, RC update, hypothecation, NOC, or plate change"
+          onClose={() => setModal(null)}
+        >
+          <form onSubmit={handleAddOwnership} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Change Type">
+                <select value={oType} onChange={(e) => setOType(e.target.value as OwnershipEventType)} className={inputCls}>
+                  {OWNERSHIP_EVENT_TYPES.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Date">
+                <input type="date" value={oDate} onChange={(e) => setODate(e.target.value)} required className={inputCls} />
+              </Field>
+            </div>
+            <Field label="Summary Title">
+              <input
+                type="text"
+                value={oTitle}
+                onChange={(e) => setOTitle(e.target.value)}
+                placeholder={
+                  oType === "Owner Change"
+                    ? "e.g. Ownership Transferred (1st → 2nd)"
+                    : oType === "Hypothecation Removal"
+                    ? "e.g. Bank Loan Closed & HP Removed"
+                    : "e.g. RC Smart Card Re-issued"
+                }
+                className={inputCls}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Previous (−)" hint="Optional">
+                <input
+                  type="text"
+                  value={oPrev}
+                  onChange={(e) => setOPrev(e.target.value)}
+                  placeholder="Old owner / reg / bank"
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="New / Updated (+)">
+                <input
+                  type="text"
+                  required
+                  value={oNew}
+                  onChange={(e) => setONew(e.target.value)}
+                  placeholder="New owner / reg / clear title"
+                  className={inputCls}
+                />
+              </Field>
+            </div>
+            {(oType === "RC Update" ||
+              oType === "State Re-registration / NOC" ||
+              oType === "Number Plate Change") && (
+              <label className="flex items-center gap-2.5 panel-inset px-3 py-2 cursor-pointer select-none text-xs">
+                <input
+                  type="checkbox"
+                  checked={oSyncReg}
+                  onChange={(e) => setOSyncReg(e.target.checked)}
+                  className="accent-purple-500 h-4 w-4 rounded"
+                />
+                <span className="text-zinc-200">
+                  Update vehicle registration plate to{" "}
+                  <span className="font-mono font-bold text-white">{oNew || "new value"}</span>
+                </span>
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="RTO / City" hint="Optional">
+                <input type="text" value={oRto} onChange={(e) => setORto(e.target.value)} placeholder="e.g. RTO Indiranagar" className={inputCls} />
+              </Field>
+              <Field label="Ref / Form No." hint="Optional">
+                <input type="text" value={oRef} onChange={(e) => setORef(e.target.value)} placeholder="Form 29/30/35, NOC #" className={`${inputCls} uppercase font-mono`} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Odometer (km)" hint="Optional">
+                <input type="number" value={oOdo} onChange={(e) => setOOdo(e.target.value)} className={`${inputCls} telemetry-num`} />
+              </Field>
+              <Field label="RTO / Transfer Fee (₹)" hint="Optional">
+                <input type="number" value={oFee} onChange={(e) => setOFee(e.target.value)} placeholder="0" className={`${inputCls} telemetry-num`} />
+              </Field>
+            </div>
+            <Field label="Notes" hint="Optional">
+              <input type="text" value={oNotes} onChange={(e) => setONotes(e.target.value)} placeholder="Insurance endorsed, smart card received..." className={inputCls} />
+            </Field>
+            <AttachmentPicker
+              label="Proof / Form 29-30 / NOC / New RC (optional)"
+              value={oAttachment}
+              onChange={setOAttachment}
+            />
+            <button type="submit" className="btn-brand w-full py-3 mt-1">
+              Save Ownership Record
             </button>
           </form>
         </Modal>
@@ -1738,15 +2441,37 @@ export function TrackerView({
         </Modal>
       )}
 
+      {modal === "profile" && (
+        <ProfileEditModal
+          onClose={() => setModal(null)}
+          onSave={(patch) => {
+            updateUserProfile(patch);
+            setModal(null);
+          }}
+        />
+      )}
+
       {viewer && (
         <AttachmentViewerModal
           title={viewer.title}
           subtitle={viewer.subtitle}
+          ownerName={state.userProfile.name}
+          ownerTag={state.userProfile.nametag}
           attachment={activeViewerAttachment}
           onReplace={(att) => {
             if (viewer.kind === "fuel") updateFuelReceipt(viewer.id, att);
-            else if (viewer.kind === "service") updateServiceReceipt(viewer.id, att);
-            else updateDocumentAttachment(viewer.id, att);
+            else if (viewer.kind === "service") {
+              if (viewer.receiptIndex !== undefined) {
+                replaceServiceReceiptAt(viewer.id, viewer.receiptIndex, att);
+                if (!att) setViewer(null);
+              } else {
+                updateServiceReceipt(viewer.id, att);
+              }
+            } else if (viewer.kind === "transport") {
+              updateTransportReceipt(viewer.id, att);
+            } else if (viewer.kind === "ownership") {
+              updateOwnershipAttachment(viewer.id, att);
+            } else updateDocumentAttachment(viewer.id, att);
           }}
           onClose={() => setViewer(null)}
         />
@@ -1772,17 +2497,11 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`panel p-4 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden ${
+      className={`panel p-4 sm:p-5 flex flex-col justify-between gap-3 ${
         accent ? "border-accent-soft" : ""
       }`}
     >
-      {accent && (
-        <div
-          className="absolute -top-10 -right-10 h-28 w-28 rounded-full blur-2xl opacity-20 pointer-events-none"
-          style={{ backgroundColor: "var(--accent)" }}
-        />
-      )}
-      <div className="relative flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="spec-label">{label}</span>
         <div
           className={`flex h-7 w-7 items-center justify-center rounded-lg border ${
@@ -1795,7 +2514,7 @@ function KpiCard({
         </div>
       </div>
 
-      <div className="relative">
+      <div className="mt-0.5">
         <div className="flex items-baseline gap-1.5">
           <span
             className={`text-2xl sm:text-[26px] font-bold tracking-tight telemetry-num ${
@@ -1844,34 +2563,23 @@ function EfficiencyDial({
 
   return (
     <svg viewBox="0 0 220 124" className="w-full max-w-[260px] mx-auto block overflow-visible">
-      <defs>
-        <filter id="dialGlow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="4" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-
       {/* Track */}
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
         fill="none"
-        stroke="rgba(255,255,255,0.07)"
+        stroke="rgba(255,255,255,0.08)"
         strokeWidth="12"
         strokeLinecap="round"
       />
 
-      {/* Glow Arc */}
+      {/* Crisp Solid Arc */}
       <path
         d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}`}
         fill="none"
         stroke={accentHex}
         strokeWidth="12"
         strokeLinecap="round"
-        filter="url(#dialGlow)"
-        style={{ transition: "all 600ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+        style={{ transition: "all 500ms cubic-bezier(0.22, 1, 0.36, 1)" }}
       />
 
       {/* Precision Ticks */}

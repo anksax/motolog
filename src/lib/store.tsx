@@ -19,9 +19,13 @@ import {
   FuelLog,
   LiveryId,
   LiveryTheme,
+  NewsSource,
+  OwnershipEvent,
   RideRoute,
   ServiceLog,
   ServiceReminder,
+  TransportLog,
+  UserProfile,
   Vehicle,
   VehicleDocument,
   WorkshopListing,
@@ -47,6 +51,8 @@ interface AppContextValue {
   deleteFuelLog: (id: string) => void;
   addServiceLog: (log: Omit<ServiceLog, "id">) => void;
   updateServiceReceipt: (id: string, receipt: Attachment | undefined) => void;
+  addServiceReceipt: (id: string, receipt: Attachment) => void;
+  replaceServiceReceiptAt: (id: string, index: number, receipt: Attachment | undefined) => void;
   deleteServiceLog: (id: string) => void;
   addReminder: (rem: Omit<ServiceReminder, "id">) => void;
   completeReminder: (id: string, odometerKm: number, date: string) => void;
@@ -56,6 +62,15 @@ interface AppContextValue {
   deleteDocument: (id: string) => void;
   addExpense: (exp: Omit<ExtraExpense, "id">) => void;
   deleteExpense: (id: string) => void;
+  addTransportLog: (log: Omit<TransportLog, "id">) => void;
+  updateTransportReceipt: (id: string, receipt: Attachment | undefined) => void;
+  deleteTransportLog: (id: string) => void;
+  addOwnershipEvent: (
+    event: Omit<OwnershipEvent, "id">,
+    options?: { updateRegNo?: string }
+  ) => void;
+  updateOwnershipAttachment: (id: string, attachment: Attachment | undefined) => void;
+  deleteOwnershipEvent: (id: string) => void;
   addCommunityPost: (post: Omit<CommunityPost, "id" | "likes" | "comments" | "timeAgo">) => void;
   togglePostLike: (postId: string) => void;
   togglePostBookmark: (postId: string) => void;
@@ -64,6 +79,11 @@ interface AppContextValue {
   addWorkshop: (ws: Omit<WorkshopListing, "id">) => void;
   setAuthUser: (user: AuthUser | null) => void;
   setDriveSync: (meta: DriveSyncMeta) => void;
+  updateUserProfile: (patch: Partial<UserProfile>) => void;
+  toggleSourceFavourite: (sourceId: string) => void;
+  addNewsSource: (source: Omit<NewsSource, "id">) => void;
+  deleteNewsSource: (sourceId: string) => void;
+  toggleNewsBookmark: (articleId: string) => void;
   setPeerOptIn: (enabled: boolean) => void;
   togglePeerSharedVehicle: (vehicleId: string) => void;
   importFullState: (incoming: AppState) => void;
@@ -99,6 +119,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             expenses: Array.isArray(parsed.expenses)
               ? parsed.expenses
               : INITIAL_STATE.expenses,
+            transportLogs: Array.isArray(parsed.transportLogs)
+              ? parsed.transportLogs
+              : INITIAL_STATE.transportLogs,
+            ownershipEvents: Array.isArray(parsed.ownershipEvents)
+              ? parsed.ownershipEvents
+              : INITIAL_STATE.ownershipEvents,
             personalMode:
               typeof parsed.personalMode === "boolean"
                 ? parsed.personalMode
@@ -110,6 +136,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             peerSharedVehicleIds: Array.isArray(parsed.peerSharedVehicleIds) ? parsed.peerSharedVehicleIds : [],
             authUser: parsed.authUser ?? null,
             driveSync: parsed.driveSync ?? {},
+            userProfile: {
+              ...INITIAL_STATE.userProfile,
+              ...(parsed.userProfile ?? {}),
+            },
+            newsSources: Array.isArray(parsed.newsSources)
+              ? parsed.newsSources
+              : INITIAL_STATE.newsSources,
+            newsArticles: Array.isArray(parsed.newsArticles)
+              ? parsed.newsArticles
+              : INITIAL_STATE.newsArticles,
           } as AppState);
         }
       }
@@ -213,6 +249,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         reminders: prev.reminders.filter((r) => r.bikeId !== vehicleId),
         documents: prev.documents.filter((d) => d.bikeId !== vehicleId),
         expenses: prev.expenses.filter((e) => e.bikeId !== vehicleId),
+        transportLogs: prev.transportLogs.filter((t) => t.bikeId !== vehicleId),
+        ownershipEvents: prev.ownershipEvents.filter((o) => o.bikeId !== vehicleId),
       };
     });
   }, []);
@@ -279,6 +317,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       serviceLogs: prev.serviceLogs.map((l) => (l.id === id ? { ...l, receipt } : l)),
     }));
   }, []);
+
+  const addServiceReceipt = useCallback((id: string, receipt: Attachment) => {
+    setState((prev) => ({
+      ...prev,
+      serviceLogs: prev.serviceLogs.map((l) => {
+        if (l.id !== id) return l;
+        const existing: Attachment[] = [];
+        if (l.receipt) existing.push(l.receipt);
+        if (Array.isArray(l.receipts)) existing.push(...l.receipts);
+        return { ...l, receipt: undefined, receipts: [...existing, receipt] };
+      }),
+    }));
+  }, []);
+
+  const replaceServiceReceiptAt = useCallback(
+    (id: string, index: number, receipt: Attachment | undefined) => {
+      setState((prev) => ({
+        ...prev,
+        serviceLogs: prev.serviceLogs.map((l) => {
+          if (l.id !== id) return l;
+          const list: Attachment[] = [];
+          if (l.receipt) list.push(l.receipt);
+          if (Array.isArray(l.receipts)) list.push(...l.receipts);
+          if (index < 0 || index >= list.length) return l;
+          if (receipt) {
+            list[index] = receipt;
+          } else {
+            list.splice(index, 1);
+          }
+          return { ...l, receipt: undefined, receipts: list };
+        }),
+      }));
+    },
+    []
+  );
 
   const addReminder = useCallback((rem: Omit<ServiceReminder, "id">) => {
     const entry: ServiceReminder = { ...rem, id: makeId("rem") };
@@ -356,6 +429,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addTransportLog = useCallback((log: Omit<TransportLog, "id">) => {
+    const entry: TransportLog = { ...log, id: makeId("trp") };
+    setState((prev) => ({
+      ...prev,
+      transportLogs: [entry, ...prev.transportLogs],
+    }));
+  }, []);
+
+  const updateTransportReceipt = useCallback((id: string, receipt: Attachment | undefined) => {
+    setState((prev) => ({
+      ...prev,
+      transportLogs: prev.transportLogs.map((t) =>
+        t.id === id ? { ...t, receipt } : t
+      ),
+    }));
+  }, []);
+
+  const deleteTransportLog = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      transportLogs: prev.transportLogs.filter((t) => t.id !== id),
+    }));
+  }, []);
+
+  const addOwnershipEvent = useCallback(
+    (event: Omit<OwnershipEvent, "id">, options?: { updateRegNo?: string }) => {
+      const entry: OwnershipEvent = { ...event, id: makeId("own") };
+      setState((prev) => ({
+        ...prev,
+        ownershipEvents: [entry, ...prev.ownershipEvents],
+        bikes: options?.updateRegNo?.trim()
+          ? prev.bikes.map((b) =>
+              b.id === event.bikeId
+                ? { ...b, registrationNo: options.updateRegNo!.trim().toUpperCase() }
+                : b
+            )
+          : prev.bikes,
+      }));
+    },
+    []
+  );
+
+  const updateOwnershipAttachment = useCallback(
+    (id: string, attachment: Attachment | undefined) => {
+      setState((prev) => ({
+        ...prev,
+        ownershipEvents: prev.ownershipEvents.map((o) =>
+          o.id === id ? { ...o, attachment } : o
+        ),
+      }));
+    },
+    []
+  );
+
+  const deleteOwnershipEvent = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      ownershipEvents: prev.ownershipEvents.filter((o) => o.id !== id),
+    }));
+  }, []);
+
   const addCommunityPost = useCallback(
     (post: Omit<CommunityPost, "id" | "likes" | "comments" | "timeAgo">) => {
       const entry: CommunityPost = {
@@ -414,8 +548,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     ...p.comments,
                     {
                       id: makeId("c"),
-                      author: "You",
-                      vehicleLabel: veh.model,
+                      author: prev.userProfile.name || "Owner",
+                      vehicleLabel: `${prev.userProfile.nametag} · ${veh.model}`,
                       timeAgo: "Just now",
                       text: trimmed,
                     },
@@ -460,6 +594,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, driveSync: { ...prev.driveSync, ...meta } }));
   }, []);
 
+  const updateUserProfile = useCallback((patch: Partial<UserProfile>) => {
+    setState((prev) => ({
+      ...prev,
+      userProfile: { ...prev.userProfile, ...patch },
+    }));
+  }, []);
+
+  const toggleSourceFavourite = useCallback((sourceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      newsSources: prev.newsSources.map((s) =>
+        s.id === sourceId ? { ...s, favourite: !s.favourite } : s
+      ),
+    }));
+  }, []);
+
+  const addNewsSource = useCallback((source: Omit<NewsSource, "id">) => {
+    const entry: NewsSource = { ...source, id: makeId("src") };
+    setState((prev) => ({
+      ...prev,
+      newsSources: [entry, ...prev.newsSources],
+    }));
+  }, []);
+
+  const deleteNewsSource = useCallback((sourceId: string) => {
+    setState((prev) => ({
+      ...prev,
+      newsSources: prev.newsSources.filter((s) => s.id !== sourceId),
+    }));
+  }, []);
+
+  const toggleNewsBookmark = useCallback((articleId: string) => {
+    setState((prev) => ({
+      ...prev,
+      newsArticles: prev.newsArticles.map((a) =>
+        a.id === articleId ? { ...a, bookmarked: !a.bookmarked } : a
+      ),
+    }));
+  }, []);
+
   const setPeerOptIn = useCallback((enabled: boolean) => {
     setState((prev) => ({
       ...prev,
@@ -492,6 +666,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...incoming,
       documents: Array.isArray(incoming.documents) ? incoming.documents : [],
       expenses: Array.isArray(incoming.expenses) ? incoming.expenses : [],
+      transportLogs: Array.isArray(incoming.transportLogs) ? incoming.transportLogs : [],
+      ownershipEvents: Array.isArray(incoming.ownershipEvents) ? incoming.ownershipEvents : [],
     });
   }, []);
 
@@ -574,6 +750,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteFuelLog,
       addServiceLog,
       updateServiceReceipt,
+      addServiceReceipt,
+      replaceServiceReceiptAt,
       deleteServiceLog,
       addReminder,
       completeReminder,
@@ -583,6 +761,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDocument,
       addExpense,
       deleteExpense,
+      addTransportLog,
+      updateTransportReceipt,
+      deleteTransportLog,
+      addOwnershipEvent,
+      updateOwnershipAttachment,
+      deleteOwnershipEvent,
       addCommunityPost,
       togglePostLike,
       togglePostBookmark,
@@ -591,6 +775,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addWorkshop,
       setAuthUser,
       setDriveSync,
+      updateUserProfile,
+      toggleSourceFavourite,
+      addNewsSource,
+      deleteNewsSource,
+      toggleNewsBookmark,
       setPeerOptIn,
       togglePeerSharedVehicle,
       importFullState,
@@ -618,6 +807,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteFuelLog,
       addServiceLog,
       updateServiceReceipt,
+      addServiceReceipt,
+      replaceServiceReceiptAt,
       deleteServiceLog,
       addReminder,
       completeReminder,
@@ -627,6 +818,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteDocument,
       addExpense,
       deleteExpense,
+      addTransportLog,
+      updateTransportReceipt,
+      deleteTransportLog,
+      addOwnershipEvent,
+      updateOwnershipAttachment,
+      deleteOwnershipEvent,
       addCommunityPost,
       togglePostLike,
       togglePostBookmark,
@@ -635,6 +832,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addWorkshop,
       setAuthUser,
       setDriveSync,
+      updateUserProfile,
+      toggleSourceFavourite,
+      addNewsSource,
+      deleteNewsSource,
+      toggleNewsBookmark,
       setPeerOptIn,
       togglePeerSharedVehicle,
       importFullState,

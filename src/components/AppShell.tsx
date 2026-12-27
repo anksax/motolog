@@ -15,10 +15,14 @@ import {
   Link2,
   Map as MapIcon,
   MessageSquare,
+  Newspaper,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Route as RouteIcon,
   Search,
+  User,
   Users,
   Wrench,
   X,
@@ -27,8 +31,10 @@ import { useApp } from "@/lib/store";
 import { getLivery, LIVERY_THEMES } from "@/lib/seed-data";
 import { evaluateReminder } from "@/lib/metrics";
 import { evaluateDocumentExpiry } from "@/lib/files";
+import { countGarageNewsAlerts } from "@/lib/news";
+import { ProfileEditModal } from "./ProfileCard";
 
-export type AppTab = "tracker" | "routes" | "garage" | "peers" | "community";
+export type AppTab = "tracker" | "routes" | "garage" | "peers" | "community" | "news";
 export type QuickActionKind = "fuel" | "service" | "reminder" | "document" | "route";
 
 interface AppShellProps {
@@ -47,6 +53,7 @@ const SOLO_NAV: { id: AppTab; label: string; desc: string; icon: React.ElementTy
 const SHARED_NAV: { id: AppTab; label: string; desc: string; icon: React.ElementType }[] = [
   { id: "peers", label: "Peers", desc: "Benchmarks & parts", icon: Users },
   { id: "community", label: "Community", desc: "Feed & meetups", icon: MessageSquare },
+  { id: "news", label: "News", desc: "Alerts & magazines", icon: Newspaper },
 ];
 
 const MOBILE_LEFT: { id: AppTab; label: string; icon: React.ElementType }[] = [
@@ -86,6 +93,7 @@ export function AppShell({
     setActiveBikeId,
     setGlobalLivery,
     setSyncLiveryWithVehicle,
+    updateUserProfile,
   } = useApp();
 
   const [vehicleMenuOpen, setVehicleMenuOpen] = useState(false);
@@ -93,6 +101,30 @@ export function AppShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("motolog_sidebar_hidden") === "1") {
+        setSidebarHidden(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSidebar() {
+    setSidebarHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("motolog_sidebar_hidden", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   const ActiveIcon = activeBike.kind === "car" ? Car : BikeIcon;
 
@@ -113,13 +145,21 @@ export function AppShell({
     return remUrgent + docUrgent;
   }, [state.reminders, state.documents, activeBike.id, activeBike.currentOdometerKm]);
 
-  // Global Cmd+K / Ctrl+K shortcut for Quick Command Palette
+  const newsAlertsCount = useMemo(
+    () => countGarageNewsAlerts(state.newsArticles, state.bikes),
+    [state.newsArticles, state.bikes]
+  );
+
+  // Global Cmd+K / Ctrl+K (Quick Command) and Cmd+B / Ctrl+B (Toggle Sidebar)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandOpen((v) => !v);
         setCommandQuery("");
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleSidebar();
       } else if (e.key === "Escape") {
         setCommandOpen(false);
         setVehicleMenuOpen(false);
@@ -156,37 +196,55 @@ export function AppShell({
 
   return (
     <div className="min-h-screen chassis-grid flex flex-col lg:flex-row">
-      {/* Desktop Cockpit Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[264px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-white/[0.07] bg-[#0a0c11]/85 backdrop-blur-xl z-40">
-        {/* Top subtle accent shimmer */}
+      {/* Desktop Cockpit Left Sidebar (collapsible) */}
+      <aside
+        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#0c0f14] z-40 transition-all duration-200 ease-out overflow-hidden ${
+          sidebarHidden
+            ? "lg:w-0 lg:border-r-0 lg:opacity-0 lg:pointer-events-none"
+            : "lg:w-[264px] border-r border-white/[0.08] opacity-100"
+        }`}
+      >
+        {/* Top solid purple rule */}
         <div className="accent-rule w-full shrink-0" />
 
-        <div className="flex flex-col flex-1 p-4 min-h-0 overflow-y-auto">
-          {/* Brand Wordmark (Fixed Purple global tone) */}
-          <button
-            onClick={() => onTabChange("tracker")}
-            className="flex items-center gap-3 px-1.5 py-1.5 group text-left"
-          >
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-ink shadow-brand transition-transform group-hover:scale-105">
-              <Gauge className="h-5 w-5" strokeWidth={2.5} />
-            </div>
-            <div className="leading-none">
-              <span className="block font-display text-[17px] font-bold tracking-tight text-white">
-                Moto<span className="text-brand">Log</span>
-              </span>
-              <span className="block text-[10px] font-medium text-zinc-500 mt-1">
-                Vehicle Telemetry
-              </span>
-            </div>
-          </button>
+        <div className="flex flex-col flex-1 p-4 min-h-0 overflow-y-auto w-[264px]">
+          {/* Brand Wordmark + Collapse Button */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              onClick={() => onTabChange("tracker")}
+              className="flex items-center gap-3 px-1.5 py-1.5 group text-left min-w-0"
+            >
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-brand-ink shrink-0">
+                <Gauge className="h-5 w-5" strokeWidth={2.5} />
+              </div>
+              <div className="leading-none">
+                <span className="block font-display text-[17px] font-bold tracking-tight text-white">
+                  Moto<span className="text-brand">Log</span>
+                </span>
+                <span className="block text-[10px] font-medium text-zinc-500 mt-1">
+                  Vehicle Telemetry
+                </span>
+              </div>
+            </button>
+
+            <button
+              onClick={toggleSidebar}
+              title="Hide sidebar (Ctrl+B)"
+              aria-label="Hide sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-[#131720] text-zinc-400 hover:text-white hover:border-white/20 transition shrink-0"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          </div>
 
           {/* Active Vehicle Switcher Card */}
           <div className="relative mt-5">
             <button
               onClick={() => setVehicleMenuOpen((v) => !v)}
-              className="w-full rounded-2xl border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.055] hover:border-white/[0.16] p-3 text-left transition-all"
+              className="w-full rounded-xl border border-white/[0.09] bg-[#12161f] hover:bg-[#161b26] hover:border-white/[0.18] p-3 text-left transition-colors"
               style={{
-                boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px rgba(0,0,0,0.2), -2px 0 24px -10px ${getLivery(activeBike.liveryId).hex}40`,
+                borderLeftWidth: "3px",
+                borderLeftColor: getLivery(activeBike.liveryId).hex,
               }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -227,7 +285,7 @@ export function AppShell({
                   className="fixed inset-0 z-40"
                   onClick={() => setVehicleMenuOpen(false)}
                 />
-                <div className="absolute left-0 right-0 mt-2 z-50 rounded-2xl border border-white/12 bg-[#11151d]/98 backdrop-blur-xl p-2 shadow-2xl animate-modal-in">
+                <div className="absolute left-0 right-0 mt-2 z-50 rounded-xl border border-white/12 bg-[#11151d] p-2 shadow-xl animate-modal-in">
                   <div className="flex items-center justify-between px-2.5 py-1.5">
                     <span className="spec-label">Switch Vehicle</span>
                     <span className="text-[10px] text-zinc-500 telemetry-num">
@@ -322,7 +380,7 @@ export function AppShell({
                       onClick={() => onTabChange(item.id)}
                       className={`relative w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all ${
                         isActive
-                          ? "bg-white/[0.075] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                          ? "bg-white/[0.08] text-white"
                           : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.035]"
                       }`}
                     >
@@ -362,33 +420,41 @@ export function AppShell({
                 {SHARED_NAV.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
+                  const badge = item.id === "news" && newsAlertsCount > 0 ? newsAlertsCount : 0;
                   return (
                     <button
                       key={item.id}
                       onClick={() => onTabChange(item.id)}
-                      className={`relative w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
+                      className={`relative w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all ${
                         isActive
-                          ? "bg-white/[0.075] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                          ? "bg-white/[0.08] text-white"
                           : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.035]"
                       }`}
                     >
                       {isActive && (
                         <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-full bg-brand shadow-brand" />
                       )}
-                      <Icon
-                        className={`h-4 w-4 shrink-0 transition-colors ${
-                          isActive ? "text-brand" : "text-zinc-500"
-                        }`}
-                        strokeWidth={isActive ? 2.3 : 1.9}
-                      />
-                      <div className="leading-tight min-w-0">
-                        <div className="text-[13px] font-semibold truncate">
-                          {item.label}
-                        </div>
-                        <div className="text-[10px] text-zinc-500 truncate mt-0.5">
-                          {item.desc}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            isActive ? "text-brand" : "text-zinc-500"
+                          }`}
+                          strokeWidth={isActive ? 2.3 : 1.9}
+                        />
+                        <div className="leading-tight min-w-0">
+                          <div className="text-[13px] font-semibold truncate">
+                            {item.label}
+                          </div>
+                          <div className="text-[10px] text-zinc-500 truncate mt-0.5">
+                            {item.desc}
+                          </div>
                         </div>
                       </div>
+                      {badge > 0 && (
+                        <span className="rounded-full bg-amber-500/15 border border-amber-500/35 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 telemetry-num leading-none">
+                          {badge}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -443,6 +509,24 @@ export function AppShell({
             </div>
 
             <button
+              onClick={() => setProfileModalOpen(true)}
+              className="w-full flex items-center gap-2.5 rounded-xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.07] px-3 py-2 text-left transition"
+              title="Edit owner profile & overview tag"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-brand shrink-0">
+                <User className="h-3.5 w-3.5" />
+              </div>
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="text-xs font-semibold text-white truncate">
+                  {state.userProfile.name}
+                </div>
+                <div className="text-[10px] font-mono text-brand truncate">
+                  {state.userProfile.nametag}
+                </div>
+              </div>
+            </button>
+
+            <button
               onClick={() => onTabChange("garage")}
               className="w-full flex items-center justify-between gap-2 rounded-xl bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.06] px-3 py-2 text-[11px] transition"
             >
@@ -468,6 +552,62 @@ export function AppShell({
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
+        {/* Minimal Desktop Bar when sidebar is hidden */}
+        {sidebarHidden && (
+          <div className="hidden lg:block sticky top-0 z-30 border-b border-white/[0.08] bg-[#0c0f14]">
+            <div className="accent-rule w-full" />
+            <div className="mx-auto flex h-12 max-w-[1260px] items-center justify-between gap-3 px-6">
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={toggleSidebar}
+                  title="Show sidebar (Ctrl+B)"
+                  aria-label="Show sidebar"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#141821] px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:text-white hover:border-white/20 transition"
+                >
+                  <PanelLeftOpen className="h-4 w-4 text-brand" />
+                  <span>Menu</span>
+                </button>
+                <button
+                  onClick={() => onTabChange("tracker")}
+                  className="font-display text-sm font-bold tracking-tight text-white"
+                >
+                  Moto<span className="text-brand">Log</span>
+                </button>
+                <span className="h-4 w-px bg-white/10" aria-hidden="true" />
+                <button
+                  onClick={() => setCommandOpen(true)}
+                  className="inline-flex items-center gap-2 text-xs text-zinc-300 hover:text-white transition"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: getLivery(activeBike.liveryId).hex }}
+                  />
+                  <span className="font-semibold">{activeBike.model}</span>
+                  <span className="text-zinc-500 telemetry-num">
+                    {activeBike.currentOdometerKm.toLocaleString("en-IN")} km
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setCommandOpen(true);
+                    setCommandQuery("");
+                  }}
+                  className="btn-brand px-3 py-1.5 text-[11px]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Quick Log
+                  <kbd className="rounded bg-black/20 px-1 py-0.5 text-[9px] font-mono opacity-80">
+                    ⌘K
+                  </kbd>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Mobile Frosted Top Header */}
         <header className="lg:hidden sticky top-0 z-40 glass-bar border-b">
           <div className="accent-rule w-full" />
@@ -484,7 +624,25 @@ export function AppShell({
               </span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              {/* Mobile News Alert Button */}
+              <button
+                onClick={() => onTabChange("news")}
+                aria-label="News & model alerts"
+                className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                  activeTab === "news"
+                    ? "border-brand-soft bg-brand-soft text-brand"
+                    : "border-white/10 bg-white/[0.04] text-zinc-300"
+                }`}
+              >
+                <Newspaper className="h-4 w-4" />
+                {newsAlertsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-amber-400 text-[#08090c] text-[9px] font-bold flex items-center justify-center telemetry-num">
+                    {newsAlertsCount}
+                  </span>
+                )}
+              </button>
+
               {/* Mobile Livery Button */}
               <div className="relative">
                 <button
@@ -621,7 +779,11 @@ export function AppShell({
         </header>
 
         {/* Main Content Canvas */}
-        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-12">
+        <main
+          className={`mx-auto w-full flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12 transition-all duration-200 ${
+            sidebarHidden ? "max-w-[1260px]" : "max-w-[1160px]"
+          }`}
+        >
           {children}
         </main>
       </div>
@@ -824,6 +986,16 @@ export function AppShell({
           })}
         </div>
       </nav>
+
+      {profileModalOpen && (
+        <ProfileEditModal
+          onClose={() => setProfileModalOpen(false)}
+          onSave={(patch) => {
+            updateUserProfile(patch);
+            setProfileModalOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

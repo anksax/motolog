@@ -64,13 +64,13 @@ export function CommunityView() {
     e.preventDefault();
     if (!pTitle.trim() || !pBody.trim()) return;
     addCommunityPost({
-      author: "You",
-      handle: "@rider",
+      author: state.userProfile.name || "Owner",
+      handle: state.userProfile.nametag || "@owner",
       vehicleModel: activeBike.model,
       modelId: activeBike.modelId,
       kind: activeBike.kind,
       category: pCat,
-      location: pLocation.trim() || "India",
+      location: pLocation.trim() || state.userProfile.city || "India",
       title: pTitle.trim(),
       body: pBody.trim(),
     });

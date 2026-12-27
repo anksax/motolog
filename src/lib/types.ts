@@ -137,11 +137,73 @@ export interface ServiceLog {
   category: ServiceCategory;
   title: string;
   workshop: string;
+  isAuthorizedWorkshop?: boolean;
   partsCost: number;
   laborCost: number;
   totalCost: number;
   notes?: string;
+  receipt?: Attachment; // legacy single receipt (kept for backup compat)
+  receipts?: Attachment[]; // multiple receipts per service
+}
+
+export type TransportReason =
+  | "Relocation"
+  | "Touring Ship-Out"
+  | "Breakdown / Tow"
+  | "Dealer / Service Transfer"
+  | "Track Day"
+  | "Purchase Delivery"
+  | "Storage"
+  | "Other";
+
+export type TransportMode =
+  | "Enclosed Truck"
+  | "Flatbed"
+  | "Train"
+  | "Open Carrier"
+  | "Tow Truck"
+  | "Other";
+
+export interface TransportLog {
+  id: string;
+  bikeId: string;
+  date: string; // YYYY-MM-DD
+  fromLocation: string;
+  toLocation: string;
+  carrier?: string;
+  mode: TransportMode;
+  reason: TransportReason;
+  reasonDetails?: string;
+  odometerKm?: number;
+  costInr?: number;
   receipt?: Attachment;
+}
+
+export type OwnershipEventType =
+  | "Owner Change"
+  | "RC Update"
+  | "Hypothecation Removal"
+  | "Hypothecation Addition"
+  | "State Re-registration / NOC"
+  | "Number Plate Change"
+  | "Color / Mod Endorsement"
+  | "Fitness Renewal"
+  | "Other";
+
+export interface OwnershipEvent {
+  id: string;
+  bikeId: string;
+  date: string; // YYYY-MM-DD
+  type: OwnershipEventType;
+  title: string;
+  previousValue?: string; // e.g. old owner, old reg no, bank name
+  newValue: string; // e.g. new owner, new reg no, loan cleared
+  rtoOrCity?: string;
+  referenceNo?: string; // Form 29/30, NOC #, RC smart card #
+  odometerKm?: number;
+  feeInr?: number;
+  notes?: string;
+  attachment?: Attachment;
 }
 
 export interface ServiceReminder {
@@ -316,6 +378,51 @@ export interface DriveSyncMeta {
   lastSyncedAt?: string; // ISO string
 }
 
+export interface UserProfile {
+  name: string;
+  nametag: string; // e.g. "@ankur"
+  overviewTag: string; // e.g. "Touring & Daily Garage"
+  city: string;
+  bio: string;
+}
+
+export type NewsSourceCategory =
+  | "Company"
+  | "Magazine"
+  | "Channel"
+  | "Blog"
+  | "Club";
+
+export interface NewsSource {
+  id: string;
+  name: string;
+  category: NewsSourceCategory;
+  url?: string;
+  favourite?: boolean;
+}
+
+export type NewsCategory =
+  | "Recall"
+  | "Launch"
+  | "Update"
+  | "Review"
+  | "Industry"
+  | "Accessories";
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  summary: string;
+  sourceId: string;
+  sourceName: string;
+  publishedDate: string; // YYYY-MM-DD
+  category: NewsCategory;
+  url?: string;
+  keywords: string[];
+  modelIds?: VehicleModelId[];
+  bookmarked?: boolean;
+}
+
 export interface AppState {
   activeBikeId: string;
   syncLiveryWithVehicle: boolean;
@@ -325,15 +432,20 @@ export interface AppState {
   peerSharedVehicleIds: string[]; // Specific vehicle IDs opted into benchmarks
   authUser: AuthUser | null;
   driveSync: DriveSyncMeta;
+  userProfile: UserProfile;
   bikes: Vehicle[];
   fuelLogs: FuelLog[];
   serviceLogs: ServiceLog[];
   reminders: ServiceReminder[];
   documents: VehicleDocument[];
   expenses: ExtraExpense[];
+  transportLogs: TransportLog[];
+  ownershipEvents: OwnershipEvent[];
   routes: RideRoute[];
   posts: CommunityPost[];
   meetups: CommunityMeetup[];
   workshops: WorkshopListing[];
+  newsSources: NewsSource[];
+  newsArticles: NewsArticle[];
   affiliateClicks: AffiliateClickStats;
 }

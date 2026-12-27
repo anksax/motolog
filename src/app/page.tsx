@@ -7,6 +7,7 @@ import { RoutesView } from "@/components/RoutesView";
 import { GarageView } from "@/components/GarageView";
 import { PeersView } from "@/components/PeersView";
 import { CommunityView } from "@/components/CommunityView";
+import { NewsView } from "@/components/NewsView";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<AppTab>("tracker");
@@ -52,6 +53,7 @@ export default function HomePage() {
         {activeTab === "garage" && <GarageView />}
         {activeTab === "peers" && <PeersView />}
         {activeTab === "community" && <CommunityView />}
+        {activeTab === "news" && <NewsView />}
       </div>
     </AppShell>
   );

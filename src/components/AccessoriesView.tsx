@@ -140,7 +140,7 @@ export function AccessoriesView() {
       </div>
 
       {toast && (
-        <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 lg:left-auto z-50 lg:max-w-md rounded-2xl border border-brand-soft bg-[#11151d]/95 backdrop-blur-xl px-4 py-3 text-xs text-zinc-200 shadow-2xl animate-modal-in">
+        <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 lg:left-auto z-50 lg:max-w-md rounded-xl border border-brand-soft bg-[#11151d] px-4 py-3 text-xs text-zinc-200 shadow-xl animate-modal-in">
           <div className="spec-label text-brand">Partner Link Tracked</div>
           <p className="mt-0.5">{toast}</p>
         </div>

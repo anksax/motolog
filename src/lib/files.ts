@@ -1,4 +1,4 @@
-import { Attachment } from "./types";
+import { Attachment, ServiceLog } from "./types";
 
 const MAX_IMAGE_DIM = 1400;
 const IMAGE_QUALITY = 0.78;
@@ -97,4 +97,23 @@ export function evaluateDocumentExpiry(expiryDate?: string): {
     return { status: "expiring", label: `Expires in ${daysLeft}d`, daysLeft };
   }
   return { status: "valid", label: `Valid · ${daysLeft}d left`, daysLeft };
+}
+
+/** Returns all attached receipts for a service log (merging legacy single `receipt` + `receipts[]`). */
+export function getServiceReceipts(log: Pick<ServiceLog, "receipt" | "receipts">): Attachment[] {
+  const list: Attachment[] = [];
+  if (log.receipt) list.push(log.receipt);
+  if (Array.isArray(log.receipts)) list.push(...log.receipts);
+  return list;
+}
+
+/** True when explicitly marked authorized, or heuristic matches common authorized dealer names. */
+export function isAuthorizedGarage(
+  log: Pick<ServiceLog, "workshop" | "isAuthorizedWorkshop">
+): boolean {
+  if (typeof log.isAuthorizedWorkshop === "boolean") return log.isAuthorizedWorkshop;
+  const w = (log.workshop ?? "").toLowerCase();
+  return /(authorized|authorised|company service|showroom|dealer|downtown|re company|royal enfield|vw |volkswagen|ktm |triumph |honda |mahindra |hyundai )/.test(
+    w
+  );
 }

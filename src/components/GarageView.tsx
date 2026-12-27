@@ -22,6 +22,7 @@ import { LiveryId, VehicleKind, VehicleModelId } from "@/lib/types";
 import { computeFuelStats, computeServiceStats, formatInr } from "@/lib/metrics";
 import { exportBackupJson } from "@/lib/export";
 import { DriveSyncPanel } from "./DriveSyncPanel";
+import { ProfileCard } from "./ProfileCard";
 import { Field, FilterChip, inputCls, Modal, StatusPill } from "./ui";
 
 export function GarageView() {
@@ -237,12 +238,13 @@ export function GarageView() {
             <div
               key={veh.id}
               onClick={() => setActiveBikeId(veh.id)}
-              className="cursor-pointer panel-interactive overflow-hidden relative p-5"
+              className="cursor-pointer panel-interactive overflow-hidden"
               style={{
-                background: `radial-gradient(ellipse 80% 70% at 100% 0%, ${livery.hex}18, transparent 60%), linear-gradient(180deg, rgba(21,25,34,0.92), rgba(13,16,22,0.96))`,
-                borderColor: isActive ? `${livery.hex}66` : undefined,
+                borderColor: isActive ? `${livery.hex}88` : undefined,
               }}
             >
+              <div className="h-[3px] w-full" style={{ backgroundColor: livery.hex }} />
+              <div className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
@@ -340,10 +342,14 @@ export function GarageView() {
                   ))}
                 </div>
               </div>
+              </div>
             </div>
           );
         })}
       </div>
+
+      {/* Owner Profile & Overview Tag */}
+      <ProfileCard />
 
       {/* Google Account, Drive Sync & Privacy */}
       <DriveSyncPanel />

@@ -206,12 +206,6 @@ export function AnalyticsView({
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={priceTrendData} margin={{ top: 6, right: 6, left: -16, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#a855f7" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#a855f7" stopOpacity={0.01} />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 5" vertical={false} />
                   <XAxis dataKey="date" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis
@@ -230,7 +224,8 @@ export function AnalyticsView({
                     dataKey="price"
                     stroke="#a855f7"
                     strokeWidth={2.5}
-                    fill="url(#priceFill)"
+                    fill="#a855f7"
+                    fillOpacity={0.08}
                     dot={{ r: 3.5, fill: "#0d1016", stroke: "#a855f7", strokeWidth: 2 }}
                   />
                 </AreaChart>

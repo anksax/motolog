@@ -47,67 +47,46 @@ body {
   color: #ffffff;
 }
 
-/* Two-tone obsidian cockpit canvas: fixed purple global glow + dynamic vehicle glow */
+/* Solid matte obsidian cockpit canvas (clean, no AI gradient washes) */
 .chassis-grid {
-  background-color: #08090c;
-  background-image:
-    radial-gradient(ellipse 68% 48% at 15% -12%, var(--brand-ambient), transparent 65%),
-    radial-gradient(ellipse 62% 46% at 88% -8%, var(--accent-ambient), transparent 62%),
-    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--brand) 5%, transparent), transparent 45%);
-  background-attachment: fixed;
+  background-color: #090b0f;
 }
 
-/* Sculpted glass-metal surfaces */
+/* Crisp flat architectural surfaces */
 .panel {
-  background: linear-gradient(180deg, rgba(21, 25, 34, 0.88) 0%, rgba(13, 16, 22, 0.94) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.055),
-    0 12px 32px -18px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(12px);
+  background-color: #11141b;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 14px;
 }
 
 .panel-interactive {
-  background: linear-gradient(180deg, rgba(21, 25, 34, 0.88) 0%, rgba(13, 16, 22, 0.94) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.055),
-    0 12px 32px -18px rgba(0, 0, 0, 0.72);
-  transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+  background-color: #11141b;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 14px;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .panel-interactive:hover {
-  border-color: rgba(255, 255, 255, 0.17);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
-    0 18px 40px -20px rgba(0, 0, 0, 0.85);
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: #141821;
 }
 
 .panel-hero {
-  background:
-    radial-gradient(ellipse 65% 85% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
-    radial-gradient(circle at 0% 100%, rgba(255, 255, 255, 0.03), transparent 45%),
-    linear-gradient(180deg, rgba(22, 26, 36, 0.96) 0%, rgba(12, 15, 21, 0.98) 100%);
+  background-color: #11141b;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 24px 60px -24px rgba(0, 0, 0, 0.85);
+  border-top: 3px solid var(--accent);
+  border-radius: 14px;
 }
 
 .panel-inset {
-  background-color: rgba(8, 10, 14, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.065);
-  border-radius: 12px;
+  background-color: #0c0f14;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
 }
 
 .glass-bar {
-  background: rgba(11, 13, 18, 0.82);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: #0c0f14;
+  border-color: rgba(255, 255, 255, 0.09);
 }
 
 .font-display {
@@ -138,9 +117,9 @@ body {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #f1f5f9;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  background-color: #171b24;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
+  border-radius: 7px;
   padding: 3px 9px;
 }
 
@@ -177,7 +156,7 @@ body {
   background-color: var(--brand-soft);
 }
 .shadow-brand {
-  box-shadow: 0 8px 24px -8px var(--brand-glow);
+  box-shadow: none;
 }
 .fill-brand {
   fill: var(--brand);
@@ -188,18 +167,16 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: 10px;
+  border-radius: 9px;
   background-color: var(--brand);
   color: var(--brand-ink);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  transition: background-color 160ms ease, transform 120ms ease, box-shadow 180ms ease;
-  box-shadow: 0 6px 20px -8px var(--brand-glow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: background-color 150ms ease, transform 110ms ease;
 }
 .btn-brand:hover {
   background-color: var(--brand-hover);
-  box-shadow: 0 10px 26px -8px var(--brand-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 .btn-brand:active {
   transform: scale(0.98);
@@ -228,7 +205,7 @@ body {
   background-color: var(--accent-soft);
 }
 .shadow-accent {
-  box-shadow: 0 8px 24px -8px var(--accent-glow);
+  box-shadow: none;
 }
 .fill-accent {
   fill: var(--accent);
@@ -239,18 +216,16 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: 10px;
+  border-radius: 9px;
   background-color: var(--accent);
   color: var(--accent-ink);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  transition: background-color 160ms ease, transform 120ms ease, box-shadow 180ms ease;
-  box-shadow: 0 6px 20px -8px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: background-color 150ms ease, transform 110ms ease;
 }
 .btn-primary:hover {
   background-color: var(--accent-hover);
-  box-shadow: 0 10px 26px -8px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .btn-primary:active {
   transform: scale(0.98);
@@ -261,17 +236,17 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  background-color: #171b24;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   color: #e2e8f0;
   font-size: 12px;
   font-weight: 600;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.18);
+  background-color: #1f2532;
+  border-color: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 .btn-secondary:active {
@@ -280,8 +255,7 @@ body {
 
 .accent-rule {
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--brand), var(--accent), transparent);
-  opacity: 0.9;
+  background-color: var(--brand);
 }
 
 /* Smooth entrance animations */
